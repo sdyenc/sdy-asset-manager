@@ -2,53 +2,187 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, Boxes, Box, Building2, ChevronLeft, ChevronRight, CircleAlert,
-  Container, Download, HardDrive, Laptop, MapPin, Menu, Monitor, PackageOpen,
-  Plus, Search, Truck, UserRound, X,
+  AlertTriangle,
+  Boxes,
+  Box,
+  Building2,
+  Car,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Container,
+  Download,
+  HardDrive,
+  Laptop,
+  MapPin,
+  Menu,
+  Monitor,
+  PackageOpen,
+  Plus,
+  Search,
+  ShieldCheck,
+  Truck,
+  UserRound,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 
-type PcHistory = { location: string; user: string; inDate: string | null; outDate: string | null; note: string };
+type PcHistory = {
+  location: string;
+  user: string;
+  inDate: string | null;
+  outDate: string | null;
+  note: string;
+};
 type PcAsset = {
-  id: string; location: string; user: string; title: string; type: string; cpu: string; gpu: string;
-  ram: string; ssd: string; hdd: string; inDate: string | null; outDate: string | null;
-  purchaseDate: string | null; note: string; failure: string; flags: string[]; history: PcHistory[];
+  id: string;
+  location: string;
+  user: string;
+  title: string;
+  type: string;
+  cpu: string;
+  gpu: string;
+  ram: string;
+  ssd: string;
+  hdd: string;
+  inDate: string | null;
+  outDate: string | null;
+  purchaseDate: string | null;
+  note: string;
+  failure: string;
+  flags: string[];
+  history: PcHistory[];
 };
-type Category = { id: string; name: string; kind: string; color: string; createdAt?: string };
+type VehicleAsset = {
+  registrationNo: string;
+  user: string;
+  completionDate: string;
+  vehicleType: string;
+  inspectionPeriod: string;
+  inspectionExpiry: string | null;
+  useStartDate: string | null;
+  useStartText: string;
+  insuranceStart: string | null;
+  insuranceEnd: string | null;
+  insurer: string;
+  emergencyCoverage: string;
+  emergencyPhone: string;
+  driverScope: string;
+  transmission: string;
+  vehicleValueManwon: number | null;
+  insurancePremium: number | null;
+  note: string;
+  repairHistory: string;
+  modelYear: string;
+  equipment: string;
+  status: string;
+  statusLabel: string;
+};
+type Category = {
+  id: string;
+  name: string;
+  kind: string;
+  color: string;
+  createdAt?: string;
+};
 type CustomAsset = {
-  id: string; categoryId: string; managementNo: string; name: string; specification: string | null;
-  purchaseDate: string | null; purchasePrice: number | null; currentLocation: string | null;
-  manager: string | null; status: string; note: string | null; createdAt: string; updatedAt: string;
+  id: string;
+  categoryId: string;
+  managementNo: string;
+  name: string;
+  specification: string | null;
+  purchaseDate: string | null;
+  purchasePrice: number | null;
+  currentLocation: string | null;
+  manager: string | null;
+  status: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
-type StoredMovement = { id: number; assetRef: string; location: string; startDate: string | null; endDate: string | null; note: string | null; createdAt: string };
-type DetailHistory = { location: string; manager: string; startDate: string | null; endDate: string | null; note: string };
+type StoredMovement = {
+  id: number;
+  assetRef: string;
+  location: string;
+  startDate: string | null;
+  endDate: string | null;
+  note: string | null;
+  createdAt: string;
+};
+type DetailHistory = {
+  location: string;
+  manager: string;
+  startDate: string | null;
+  endDate: string | null;
+  note: string;
+};
 type DetailAsset = {
-  ref: string; categoryId: string; categoryName: string; name: string; specification: string;
-  currentLocation: string; manager: string; status: string; purchaseDate: string | null;
-  purchasePrice: number | null; note: string; warning: string; history: DetailHistory[];
+  ref: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  specification: string;
+  currentLocation: string;
+  manager: string;
+  status: string;
+  purchaseDate: string | null;
+  purchasePrice: number | null;
+  note: string;
+  warning: string;
+  history: DetailHistory[];
   pc?: PcAsset;
+  vehicle?: VehicleAsset;
 };
 
 const PAGE_SIZE = 12;
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'pc', name: 'PC', kind: 'pc', color: 'emerald' },
   { id: 'container', name: '컨테이너', kind: 'container', color: 'blue' },
+  { id: 'vehicle', name: '차량', kind: 'vehicle', color: 'amber' },
 ];
 
 function placeKind(location: string) {
   if (!location || location === '위치 미확인') return 'unknown';
-  if (/본사|창고|임원|총무|구매|설계|안전|회의실|식당/.test(location)) return 'office';
+  if (/본사|창고|임원|총무|구매|설계|안전|회의실|식당/.test(location))
+    return 'office';
   return 'site';
 }
 
-function formatDate(value: string | null) { return value ? value.replaceAll('-', '. ') : '-'; }
-function formatWon(value: number | null) { return value ? `${new Intl.NumberFormat('ko-KR').format(value)}원` : '-'; }
+function formatDate(value: string | null) {
+  return value ? value.replaceAll('-', '. ') : '-';
+}
+function formatWon(value: number | null) {
+  return value ? `${new Intl.NumberFormat('ko-KR').format(value)}원` : '-';
+}
 
-export default function AssetDashboard({ initialAssets }: { initialAssets: PcAsset[] }) {
+export default function AssetDashboard({
+  initialAssets,
+  initialVehicles,
+}: {
+  initialAssets: PcAsset[];
+  initialVehicles: VehicleAsset[];
+}) {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [customAssets, setCustomAssets] = useState<CustomAsset[]>([]);
   const [movements, setMovements] = useState<StoredMovement[]>([]);
@@ -62,136 +196,1811 @@ export default function AssetDashboard({ initialAssets }: { initialAssets: PcAss
   async function loadCatalog() {
     try {
       const response = await fetch('/api/catalog', { cache: 'no-store' });
-      const data = await response.json() as { categories?: Category[]; assets?: CustomAsset[]; movements?: StoredMovement[]; error?: string };
+      const data = (await response.json()) as {
+        categories?: Category[];
+        assets?: CustomAsset[];
+        movements?: StoredMovement[];
+        error?: string;
+      };
       if (!response.ok) throw new Error(data.error);
-      setCategories(data.categories?.length ? data.categories : DEFAULT_CATEGORIES);
+      setCategories(
+        data.categories?.length ? data.categories : DEFAULT_CATEGORIES,
+      );
       setCustomAssets(data.assets ?? []);
       setMovements(data.movements ?? []);
     } catch {
-      setMessage('저장소 연결을 확인하고 있습니다. PC 데이터는 계속 볼 수 있습니다.');
+      setMessage(
+        '저장소 연결을 확인하고 있습니다. PC 데이터는 계속 볼 수 있습니다.',
+      );
     }
   }
 
-  useEffect(() => { void loadCatalog(); }, []);
+  useEffect(() => {
+    void loadCatalog();
+  }, []);
 
-  const category = categories.find((item) => item.id === activeCategory) ?? categories[0] ?? DEFAULT_CATEGORIES[0];
+  const category =
+    categories.find((item) => item.id === activeCategory) ??
+    categories[0] ??
+    DEFAULT_CATEGORIES[0];
   const detail = useMemo(() => {
     if (!selectedRef) return null;
-    const extra = movements.filter((item) => item.assetRef === selectedRef)
-      .sort((a, b) => (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt));
+    const extra = movements
+      .filter((item) => item.assetRef === selectedRef)
+      .sort((a, b) =>
+        (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt),
+      );
     const pc = initialAssets.find((item) => item.id === selectedRef);
     if (pc) {
-      const original = pc.history.map((item) => ({ location: item.location, manager: item.user, startDate: item.inDate, endDate: item.outDate, note: item.note }));
-      const added = extra.map((item) => ({ location: item.location, manager: '', startDate: item.startDate, endDate: item.endDate, note: item.note ?? '' }));
+      const original = pc.history.map((item) => ({
+        location: item.location,
+        manager: item.user,
+        startDate: item.inDate,
+        endDate: item.outDate,
+        note: item.note,
+      }));
+      const added = extra.map((item) => ({
+        location: item.location,
+        manager: '',
+        startDate: item.startDate,
+        endDate: item.endDate,
+        note: item.note ?? '',
+      }));
       const latest = added.at(-1);
       return {
-        ref: pc.id, categoryId: 'pc', categoryName: 'PC', name: pc.type, specification: `${pc.cpu} · RAM ${pc.ram} · SSD ${pc.ssd}`,
-        currentLocation: latest?.location ?? pc.location, manager: pc.user, status: placeKind(latest?.location ?? pc.location) === 'site' ? '현장 배치' : '본사 보유',
-        purchaseDate: pc.purchaseDate, purchasePrice: null, note: pc.note, warning: pc.failure, history: [...original, ...added], pc,
+        ref: pc.id,
+        categoryId: 'pc',
+        categoryName: 'PC',
+        name: pc.type,
+        specification: `${pc.cpu} · RAM ${pc.ram} · SSD ${pc.ssd}`,
+        currentLocation: latest?.location ?? pc.location,
+        manager: pc.user,
+        status:
+          placeKind(latest?.location ?? pc.location) === 'site'
+            ? '현장 배치'
+            : '본사 보유',
+        purchaseDate: pc.purchaseDate,
+        purchasePrice: null,
+        note: pc.note,
+        warning: pc.failure,
+        history: [...original, ...added],
+        pc,
       } satisfies DetailAsset;
     }
-    const asset = customAssets.find((item) => item.managementNo === selectedRef);
+    const vehicle = initialVehicles.find(
+      (item) => item.registrationNo === selectedRef,
+    );
+    if (vehicle) {
+      const added = extra.map((item) => ({
+        location: item.location,
+        manager: vehicle.user,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        note: item.note ?? '',
+      }));
+      const base = added.length
+        ? []
+        : [
+            {
+              location: vehicle.user,
+              manager: vehicle.user,
+              startDate: vehicle.useStartDate,
+              endDate: null,
+              note: '차량 원장에 기록된 현재 사용자·현장',
+            },
+          ];
+      return {
+        ref: vehicle.registrationNo,
+        categoryId: 'vehicle',
+        categoryName: '차량',
+        name: vehicle.vehicleType,
+        specification:
+          [
+            vehicle.modelYear && `${vehicle.modelYear}년식`,
+            vehicle.transmission,
+          ]
+            .filter(Boolean)
+            .join(' · ') || '-',
+        currentLocation: added.at(-1)?.location ?? vehicle.user,
+        manager: vehicle.user,
+        status: vehicle.statusLabel,
+        purchaseDate: vehicle.useStartDate,
+        purchasePrice: vehicle.vehicleValueManwon
+          ? vehicle.vehicleValueManwon * 10000
+          : null,
+        note: vehicle.note,
+        warning: '',
+        history: [...base, ...added],
+        vehicle,
+      } satisfies DetailAsset;
+    }
+    const asset = customAssets.find(
+      (item) => item.managementNo === selectedRef,
+    );
     if (!asset) return null;
-    const added = extra.map((item) => ({ location: item.location, manager: asset.manager ?? '', startDate: item.startDate, endDate: item.endDate, note: item.note ?? '' }));
-    const base = added.length || !asset.currentLocation ? [] : [{ location: asset.currentLocation, manager: asset.manager ?? '', startDate: asset.purchaseDate, endDate: null, note: '자산 등록 시 입력한 최초 위치' }];
+    const added = extra.map((item) => ({
+      location: item.location,
+      manager: asset.manager ?? '',
+      startDate: item.startDate,
+      endDate: item.endDate,
+      note: item.note ?? '',
+    }));
+    const base =
+      added.length || !asset.currentLocation
+        ? []
+        : [
+            {
+              location: asset.currentLocation,
+              manager: asset.manager ?? '',
+              startDate: asset.purchaseDate,
+              endDate: null,
+              note: '자산 등록 시 입력한 최초 위치',
+            },
+          ];
     return {
-      ref: asset.managementNo, categoryId: asset.categoryId, categoryName: categories.find((item) => item.id === asset.categoryId)?.name ?? '자산',
-      name: asset.name, specification: asset.specification ?? '-', currentLocation: added.at(-1)?.location ?? asset.currentLocation ?? '위치 미확인',
-      manager: asset.manager ?? '미지정', status: asset.status, purchaseDate: asset.purchaseDate, purchasePrice: asset.purchasePrice,
-      note: asset.note ?? '', warning: '', history: [...base, ...added],
+      ref: asset.managementNo,
+      categoryId: asset.categoryId,
+      categoryName:
+        categories.find((item) => item.id === asset.categoryId)?.name ?? '자산',
+      name: asset.name,
+      specification: asset.specification ?? '-',
+      currentLocation:
+        added.at(-1)?.location ?? asset.currentLocation ?? '위치 미확인',
+      manager: asset.manager ?? '미지정',
+      status: asset.status,
+      purchaseDate: asset.purchaseDate,
+      purchasePrice: asset.purchasePrice,
+      note: asset.note ?? '',
+      warning: '',
+      history: [...base, ...added],
     } satisfies DetailAsset;
-  }, [selectedRef, movements, initialAssets, customAssets, categories]);
+  }, [
+    selectedRef,
+    movements,
+    initialAssets,
+    initialVehicles,
+    customAssets,
+    categories,
+  ]);
 
   function selectCategory(id: string) {
-    setActiveCategory(id); setSelectedRef(null); setMobileMenu(false); setMessage('');
+    setActiveCategory(id);
+    setSelectedRef(null);
+    setMobileMenu(false);
+    setMessage('');
   }
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <CategorySidebar categories={categories} active={activeCategory} pcCount={initialAssets.length} customAssets={customAssets} open={mobileMenu} onClose={() => setMobileMenu(false)} onSelect={selectCategory} onAdd={() => setCategoryDialog(true)} />
+      <CategorySidebar
+        categories={categories}
+        active={activeCategory}
+        pcCount={initialAssets.length}
+        vehicleCount={initialVehicles.length}
+        customAssets={customAssets}
+        open={mobileMenu}
+        onClose={() => setMobileMenu(false)}
+        onSelect={selectCategory}
+        onAdd={() => setCategoryDialog(true)}
+      />
       <section className="lg:pl-[246px]">
         <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 backdrop-blur-xl sm:px-8">
-          <div className="flex items-center gap-3"><Button variant="ghost" size="icon" className="lg:hidden" aria-label="메뉴 열기" onClick={() => setMobileMenu(true)}><Menu /></Button><div><p className="hidden text-[11px] font-bold text-muted-foreground sm:block">자산 카테고리 · {category.name}</p><h1 className="text-lg font-black tracking-[-.035em] sm:text-xl">{category.name} 관리</h1></div></div>
-          <div className="flex items-center gap-2">{activeCategory !== 'pc' && <Button className="h-9" onClick={() => setAssetDialog(true)}><Plus /> 자산 등록</Button>}</div>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="메뉴 열기"
+              onClick={() => setMobileMenu(true)}
+            >
+              <Menu />
+            </Button>
+            <div>
+              <p className="hidden text-[11px] font-bold text-muted-foreground sm:block">
+                자산 카테고리 · {category.name}
+              </p>
+              <h1 className="text-lg font-black tracking-[-.035em] sm:text-xl">
+                {category.name} 관리
+              </h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {!['pc', 'vehicle'].includes(activeCategory) && (
+              <Button className="h-9" onClick={() => setAssetDialog(true)}>
+                <Plus /> 자산 등록
+              </Button>
+            )}
+          </div>
         </header>
-        {message && <div className="mx-auto mt-4 max-w-[1460px] px-4 sm:px-8"><div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">{message}</div></div>}
-        {activeCategory === 'pc' ? <PcView assets={initialAssets} movements={movements} onSelect={setSelectedRef} /> : <CategoryView category={category} assets={customAssets.filter((item) => item.categoryId === activeCategory)} onSelect={setSelectedRef} onAdd={() => setAssetDialog(true)} />}
+        {message && (
+          <div className="mx-auto mt-4 max-w-[1460px] px-4 sm:px-8">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+              {message}
+            </div>
+          </div>
+        )}
+        {activeCategory === 'pc' ? (
+          <PcView
+            assets={initialAssets}
+            movements={movements}
+            onSelect={setSelectedRef}
+          />
+        ) : activeCategory === 'vehicle' ? (
+          <VehicleView
+            assets={initialVehicles}
+            movements={movements}
+            onSelect={setSelectedRef}
+          />
+        ) : (
+          <CategoryView
+            category={category}
+            assets={customAssets.filter(
+              (item) => item.categoryId === activeCategory,
+            )}
+            onSelect={setSelectedRef}
+            onAdd={() => setAssetDialog(true)}
+          />
+        )}
       </section>
-      <CategoryDialog open={categoryDialog} onOpenChange={setCategoryDialog} onSaved={async (id) => { await loadCatalog(); setActiveCategory(id); }} setMessage={setMessage} />
-      <AssetDialog open={assetDialog} onOpenChange={setAssetDialog} category={category} onSaved={loadCatalog} setMessage={setMessage} />
-      <AssetDetail asset={detail} open={Boolean(selectedRef)} onOpenChange={(open) => !open && setSelectedRef(null)} onMovementSaved={loadCatalog} setMessage={setMessage} />
+      <CategoryDialog
+        open={categoryDialog}
+        onOpenChange={setCategoryDialog}
+        onSaved={async (id) => {
+          await loadCatalog();
+          setActiveCategory(id);
+        }}
+        setMessage={setMessage}
+      />
+      <AssetDialog
+        open={assetDialog}
+        onOpenChange={setAssetDialog}
+        category={category}
+        onSaved={loadCatalog}
+        setMessage={setMessage}
+      />
+      <AssetDetail
+        asset={detail}
+        open={Boolean(selectedRef)}
+        onOpenChange={(open) => !open && setSelectedRef(null)}
+        onMovementSaved={loadCatalog}
+        setMessage={setMessage}
+      />
     </main>
   );
 }
 
-function CategorySidebar({ categories, active, pcCount, customAssets, open, onClose, onSelect, onAdd }: { categories: Category[]; active: string; pcCount: number; customAssets: CustomAsset[]; open: boolean; onClose: () => void; onSelect: (id: string) => void; onAdd: () => void }) {
-  return <><div className={`fixed inset-0 z-30 bg-black/20 backdrop-blur-sm lg:hidden ${open ? 'block' : 'hidden'}`} onClick={onClose} /><aside className={`fixed inset-y-0 left-0 z-40 flex w-[246px] flex-col border-r bg-sidebar transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-    <div className="flex h-[72px] items-center gap-3 border-b px-5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><HardDrive className="size-[18px]" /></span><div><p className="text-[15px] font-black tracking-tight">자산플로우</p><p className="text-[9px] font-bold tracking-[.14em] text-muted-foreground">ASSET CONTROL</p></div><Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={onClose}><X /></Button></div>
-    <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="자산 카테고리"><div className="mb-3 flex items-center justify-between px-3"><p className="text-[10px] font-extrabold tracking-[.12em] text-muted-foreground">자산 카테고리</p><button onClick={onAdd} className="grid size-6 place-items-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground" aria-label="새 카테고리 추가"><Plus className="size-3.5" /></button></div>
-      {categories.map((category) => { const Icon = category.kind === 'pc' ? Monitor : category.kind === 'container' ? Container : Boxes; const count = category.id === 'pc' ? pcCount : customAssets.filter((item) => item.categoryId === category.id).length; return <button key={category.id} onClick={() => onSelect(category.id)} className={`nav-item w-full ${active === category.id ? 'nav-item-active' : ''}`}><Icon />{category.name}<span className="ml-auto text-[11px]">{count}</span></button>; })}
-      <button onClick={onAdd} className="mt-3 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-xs font-bold text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"><Plus className="size-4" />새 카테고리 만들기</button>
-    </nav>
-    <div className="m-3 rounded-2xl border bg-white/70 p-4"><p className="text-xs font-extrabold">카테고리별 독립 관리</p><p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">각 카테고리는 별도의 현황과 자산 목록을 가집니다.</p></div>
-  </aside></>;
+function CategorySidebar({
+  categories,
+  active,
+  pcCount,
+  vehicleCount,
+  customAssets,
+  open,
+  onClose,
+  onSelect,
+  onAdd,
+}: {
+  categories: Category[];
+  active: string;
+  pcCount: number;
+  vehicleCount: number;
+  customAssets: CustomAsset[];
+  open: boolean;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <>
+      <div
+        className={`fixed inset-0 z-30 bg-black/20 backdrop-blur-sm lg:hidden ${open ? 'block' : 'hidden'}`}
+        onClick={onClose}
+      />
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-[246px] flex-col border-r bg-sidebar transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex h-[72px] items-center gap-3 border-b px-5">
+          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <HardDrive className="size-[18px]" />
+          </span>
+          <div>
+            <p className="text-[15px] font-black tracking-tight">자산플로우</p>
+            <p className="text-[9px] font-bold tracking-[.14em] text-muted-foreground">
+              ASSET CONTROL
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto lg:hidden"
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        </div>
+        <nav
+          className="flex-1 overflow-y-auto px-3 py-5"
+          aria-label="자산 카테고리"
+        >
+          <div className="mb-3 flex items-center justify-between px-3">
+            <p className="text-[10px] font-extrabold tracking-[.12em] text-muted-foreground">
+              자산 카테고리
+            </p>
+            <button
+              onClick={onAdd}
+              className="grid size-6 place-items-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+              aria-label="새 카테고리 추가"
+            >
+              <Plus className="size-3.5" />
+            </button>
+          </div>
+          {categories.map((category) => {
+            const Icon =
+              category.kind === 'pc'
+                ? Monitor
+                : category.kind === 'container'
+                  ? Container
+                  : category.kind === 'vehicle'
+                    ? Car
+                    : Boxes;
+            const count =
+              category.id === 'pc'
+                ? pcCount
+                : category.id === 'vehicle'
+                  ? vehicleCount
+                  : customAssets.filter(
+                      (item) => item.categoryId === category.id,
+                    ).length;
+            return (
+              <button
+                key={category.id}
+                onClick={() => onSelect(category.id)}
+                className={`nav-item w-full ${active === category.id ? 'nav-item-active' : ''}`}
+              >
+                <Icon />
+                {category.name}
+                <span className="ml-auto text-[11px]">{count}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={onAdd}
+            className="mt-3 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-xs font-bold text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+          >
+            <Plus className="size-4" />새 카테고리 만들기
+          </button>
+        </nav>
+        <div className="m-3 rounded-2xl border bg-white/70 p-4">
+          <p className="text-xs font-extrabold">카테고리별 독립 관리</p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            각 카테고리는 별도의 현황과 자산 목록을 가집니다.
+          </p>
+        </div>
+      </aside>
+    </>
+  );
 }
 
-function PcView({ assets, movements, onSelect }: { assets: PcAsset[]; movements: StoredMovement[]; onSelect: (ref: string) => void }) {
-  const [search, setSearch] = useState(''); const [typeFilter, setTypeFilter] = useState('all'); const [placeFilter, setPlaceFilter] = useState('all'); const [page, setPage] = useState(1);
-  const currentLocation = (asset: PcAsset) => movements.filter((item) => item.assetRef === asset.id).sort((a, b) => (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt)).at(-1)?.location ?? asset.location;
-  const stats = useMemo(() => ({
-    notebook: assets.filter((asset) => asset.type === '노트북').length,
-    pc: assets.filter((asset) => asset.type === 'PC' || asset.type === '데스크탑').length,
-    site: assets.filter((asset) => placeKind(currentLocation(asset)) === 'site').length,
-    office: assets.filter((asset) => placeKind(currentLocation(asset)) === 'office').length,
-    unknown: assets.filter((asset) => placeKind(currentLocation(asset)) === 'unknown').length,
-  }), [assets, movements]);
-  const filtered = useMemo(() => { const keyword = search.trim().toLocaleLowerCase('ko'); return assets.filter((asset) => { const location = currentLocation(asset); const kind = asset.type === '노트북' ? 'laptop' : asset.type === 'PC' || asset.type === '데스크탑' ? 'pc' : 'unknown'; return (!keyword || [asset.id, location, asset.user, asset.type, asset.cpu, asset.note].some((value) => value.toLocaleLowerCase('ko').includes(keyword))) && (typeFilter === 'all' || typeFilter === kind) && (placeFilter === 'all' || placeFilter === placeKind(location)); }); }, [assets, movements, search, typeFilter, placeFilter]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)); const currentPage = Math.min(page, pageCount); const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  function reset() { setPage(1); }
-  function exportCsv() { const headers = ['관리번호','구분','현재 위치','사용자','CPU','GPU','RAM','SSD','HDD']; const esc = (v: string) => `"${v.replaceAll('"','""')}"`; const rows = filtered.map((a) => [a.id,a.type,currentLocation(a),a.user,a.cpu,a.gpu,a.ram,a.ssd,a.hdd].map(esc).join(',')); const blob = new Blob([`\uFEFF${headers.join(',')}\n${rows.join('\n')}`], { type: 'text/csv;charset=utf-8' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'PC_자산현황.csv'; link.click(); URL.revokeObjectURL(link.href); }
-  return <div className="mx-auto max-w-[1460px] p-4 sm:p-8"><div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-sm font-extrabold text-primary">PC 전용 관리</p><p className="mt-1 text-sm text-muted-foreground">PC와 노트북 408개를 다른 자산과 분리해 관리합니다.</p></div><Button variant="outline" className="w-fit bg-white" onClick={exportCsv}><Download /> PC 목록 내보내기</Button></div>
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Summary icon={Monitor} label="PC 전체" value={String(assets.length)} note={`PC ${stats.pc} · 노트북 ${stats.notebook}`} tone="green" /><Summary icon={Building2} label="현장 배치 추정" value={String(stats.site)} note="본사 외 현장·법인·사무소" tone="blue" /><Summary icon={HardDrive} label="본사 보유 추정" value={String(stats.office)} note="본사·창고·사내 부서" tone="violet" /><Summary icon={CircleAlert} label="위치 확인 필요" value={String(stats.unknown)} note="현재 위치를 추가 입력할 수 있습니다" tone="orange" /></section>
-    <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]"><div className="border-b px-5 py-4 sm:px-6"><div className="flex flex-col justify-between gap-3 md:flex-row md:items-center"><div><h2 className="text-[15px] font-black">PC 자산 목록</h2><p className="mt-0.5 text-xs text-muted-foreground">관리번호를 누르면 이동 위치와 날짜를 추가할 수 있습니다.</p></div><div className="flex flex-col gap-2 sm:flex-row"><div className="relative sm:w-[250px]"><Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} className="h-9 bg-background pl-8" placeholder="관리번호, 현장, 사용자 검색" /></div><NativeSelect value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); reset(); }}><NativeSelectOption value="all">모든 장비</NativeSelectOption><NativeSelectOption value="pc">PC·데스크탑</NativeSelectOption><NativeSelectOption value="laptop">노트북</NativeSelectOption><NativeSelectOption value="unknown">미분류</NativeSelectOption></NativeSelect><NativeSelect value={placeFilter} onChange={(e) => { setPlaceFilter(e.target.value); reset(); }}><NativeSelectOption value="all">모든 위치</NativeSelectOption><NativeSelectOption value="site">현장</NativeSelectOption><NativeSelectOption value="office">본사</NativeSelectOption><NativeSelectOption value="unknown">미확인</NativeSelectOption></NativeSelect></div></div></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[880px] text-left text-sm"><thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground"><tr><th className="px-6 py-3">관리번호 / 구분</th><th className="px-3 py-3">현재 위치</th><th className="px-3 py-3">사용자</th><th className="px-3 py-3">주요 사양</th><th className="px-3 py-3">최근 일자</th><th className="px-6 py-3">이력</th></tr></thead><tbody>{visible.map((asset) => { const location = currentLocation(asset); return <tr key={asset.id} className="cursor-pointer border-t transition hover:bg-muted/35" onClick={() => onSelect(asset.id)}><td className="px-6 py-3.5"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-xl bg-muted text-primary">{asset.type === '노트북' ? <Laptop className="size-4" /> : <Monitor className="size-4" />}</span><div><p className="font-extrabold text-primary hover:underline">{asset.id}</p><p className="text-[11px] text-muted-foreground">{asset.type}</p></div></div></td><td className="max-w-[220px] px-3 py-3.5"><span className="flex items-center gap-1.5 font-semibold"><MapPin className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{location}</span></span></td><td className="px-3 py-3.5"><p className="font-semibold">{asset.user}</p><p className="text-[11px] text-muted-foreground">{asset.title}</p></td><td className="max-w-[230px] px-3 py-3.5"><p className="truncate font-semibold">{asset.cpu}</p><p className="truncate text-[11px] text-muted-foreground">RAM {asset.ram} · SSD {asset.ssd}</p></td><td className="px-3 py-3.5 text-xs font-semibold">{formatDate(asset.inDate ?? asset.outDate)}</td><td className="px-6 py-3.5"><Status location={location} /><p className="mt-1 text-[10px] text-muted-foreground">{asset.history.length + movements.filter((m) => m.assetRef === asset.id).length}건</p></td></tr>; })}</tbody></table>{!visible.length && <EmptySearch />}</div><Pager page={currentPage} pages={pageCount} count={filtered.length} visible={visible.length} onPage={setPage} /></section>
-  </div>;
-}
-
-function CategoryView({ category, assets, onSelect, onAdd }: { category: Category; assets: CustomAsset[]; onSelect: (ref: string) => void; onAdd: () => void }) {
+function PcView({
+  assets,
+  movements,
+  onSelect,
+}: {
+  assets: PcAsset[];
+  movements: StoredMovement[];
+  onSelect: (ref: string) => void;
+}) {
   const [search, setSearch] = useState('');
-  const filtered = assets.filter((asset) => !search || [asset.managementNo, asset.name, asset.currentLocation ?? '', asset.manager ?? '', asset.specification ?? ''].some((value) => value.toLocaleLowerCase('ko').includes(search.toLocaleLowerCase('ko'))));
-  const totalPrice = assets.reduce((sum, asset) => sum + (asset.purchasePrice ?? 0), 0); const deployed = assets.filter((asset) => asset.status === '현장 배치' || placeKind(asset.currentLocation ?? '') === 'site').length;
-  return <div className="mx-auto max-w-[1460px] p-4 sm:p-8"><div className="mb-6"><p className="text-sm font-extrabold text-primary">{category.name} 전용 관리</p><p className="mt-1 text-sm text-muted-foreground">다른 카테고리와 분리된 자산 목록과 현황입니다.</p></div><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Summary icon={category.kind === 'container' ? Container : Boxes} label={`${category.name} 전체`} value={String(assets.length)} note="이 카테고리에 등록된 자산" tone="green" /><Summary icon={Building2} label="현장 배치" value={String(deployed)} note="현재 외부 현장에 위치" tone="blue" /><Summary icon={PackageOpen} label="보관·대기" value={String(Math.max(0, assets.length - deployed))} note="본사 보관 또는 기타 상태" tone="violet" /><article className="summary-card"><span className="summary-icon tone-orange"><HardDrive /></span><div><p className="text-xs font-bold text-muted-foreground">총 구매 금액</p><p className="mt-2 text-xl font-black tracking-[-.04em]">{formatWon(totalPrice)}</p><p className="mt-2 text-[11px] text-muted-foreground">구매금액 입력 기준</p></div></article></section>
-    <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]"><div className="flex flex-col justify-between gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:px-6"><div><h2 className="text-[15px] font-black">{category.name} 자산 목록</h2><p className="mt-0.5 text-xs text-muted-foreground">관리번호를 누르면 세부내역과 이동 이력을 관리할 수 있습니다.</p></div><div className="flex gap-2"><div className="relative"><Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 pl-8" placeholder="관리번호, 위치 검색" /></div><Button onClick={onAdd}><Plus />등록</Button></div></div>
-      {filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground"><tr><th className="px-6 py-3">관리번호 / 자산명</th><th className="px-3 py-3">현재 위치</th><th className="px-3 py-3">담당자</th><th className="px-3 py-3">규격·모델</th><th className="px-3 py-3">구매일</th><th className="px-6 py-3">상태</th></tr></thead><tbody>{filtered.map((asset) => <tr key={asset.id} onClick={() => onSelect(asset.managementNo)} className="cursor-pointer border-t transition hover:bg-muted/35"><td className="px-6 py-4"><p className="font-extrabold text-primary hover:underline">{asset.managementNo}</p><p className="text-[11px] text-muted-foreground">{asset.name}</p></td><td className="px-3 py-4 font-semibold">{asset.currentLocation || '위치 미확인'}</td><td className="px-3 py-4">{asset.manager || '미지정'}</td><td className="max-w-[220px] truncate px-3 py-4">{asset.specification || '-'}</td><td className="px-3 py-4">{formatDate(asset.purchaseDate)}</td><td className="px-6 py-4"><Status location={asset.currentLocation || ''} label={asset.status} /></td></tr>)}</tbody></table></div> : <div className="grid min-h-[360px] place-items-center px-6 text-center"><div><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/8 text-primary">{category.kind === 'container' ? <Container className="size-7" /> : <Boxes className="size-7" />}</span><h3 className="mt-4 text-base font-black">아직 등록된 {category.name} 자산이 없습니다</h3><p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">이 카테고리의 관리번호, 구매정보, 현재 위치를 별도로 등록해 관리하세요.</p><Button className="mt-5" onClick={onAdd}><Plus />첫 자산 등록하기</Button></div></div>}
-    </section></div>;
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [placeFilter, setPlaceFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const currentLocation = (asset: PcAsset) =>
+    movements
+      .filter((item) => item.assetRef === asset.id)
+      .sort((a, b) =>
+        (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt),
+      )
+      .at(-1)?.location ?? asset.location;
+  const stats = useMemo(
+    () => ({
+      notebook: assets.filter((asset) => asset.type === '노트북').length,
+      pc: assets.filter(
+        (asset) => asset.type === 'PC' || asset.type === '데스크탑',
+      ).length,
+      site: assets.filter(
+        (asset) => placeKind(currentLocation(asset)) === 'site',
+      ).length,
+      office: assets.filter(
+        (asset) => placeKind(currentLocation(asset)) === 'office',
+      ).length,
+      unknown: assets.filter(
+        (asset) => placeKind(currentLocation(asset)) === 'unknown',
+      ).length,
+    }),
+    [assets, movements],
+  );
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLocaleLowerCase('ko');
+    return assets.filter((asset) => {
+      const location = currentLocation(asset);
+      const kind =
+        asset.type === '노트북'
+          ? 'laptop'
+          : asset.type === 'PC' || asset.type === '데스크탑'
+            ? 'pc'
+            : 'unknown';
+      return (
+        (!keyword ||
+          [
+            asset.id,
+            location,
+            asset.user,
+            asset.type,
+            asset.cpu,
+            asset.note,
+          ].some((value) => value.toLocaleLowerCase('ko').includes(keyword))) &&
+        (typeFilter === 'all' || typeFilter === kind) &&
+        (placeFilter === 'all' || placeFilter === placeKind(location))
+      );
+    });
+  }, [assets, movements, search, typeFilter, placeFilter]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visible = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+  function reset() {
+    setPage(1);
+  }
+  function exportCsv() {
+    const headers = [
+      '관리번호',
+      '구분',
+      '현재 위치',
+      '사용자',
+      'CPU',
+      'GPU',
+      'RAM',
+      'SSD',
+      'HDD',
+    ];
+    const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
+    const rows = filtered.map((a) =>
+      [
+        a.id,
+        a.type,
+        currentLocation(a),
+        a.user,
+        a.cpu,
+        a.gpu,
+        a.ram,
+        a.ssd,
+        a.hdd,
+      ]
+        .map(esc)
+        .join(','),
+    );
+    const blob = new Blob([`\uFEFF${headers.join(',')}\n${rows.join('\n')}`], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'PC_자산현황.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+  return (
+    <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
+      <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-extrabold text-primary">PC 전용 관리</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            PC와 노트북 408개를 다른 자산과 분리해 관리합니다.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          className="w-fit bg-white"
+          onClick={exportCsv}
+        >
+          <Download /> PC 목록 내보내기
+        </Button>
+      </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary
+          icon={Monitor}
+          label="PC 전체"
+          value={String(assets.length)}
+          note={`PC ${stats.pc} · 노트북 ${stats.notebook}`}
+          tone="green"
+        />
+        <Summary
+          icon={Building2}
+          label="현장 배치 추정"
+          value={String(stats.site)}
+          note="본사 외 현장·법인·사무소"
+          tone="blue"
+        />
+        <Summary
+          icon={HardDrive}
+          label="본사 보유 추정"
+          value={String(stats.office)}
+          note="본사·창고·사내 부서"
+          tone="violet"
+        />
+        <Summary
+          icon={CircleAlert}
+          label="위치 확인 필요"
+          value={String(stats.unknown)}
+          note="현재 위치를 추가 입력할 수 있습니다"
+          tone="orange"
+        />
+      </section>
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+        <div className="border-b px-5 py-4 sm:px-6">
+          <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-[15px] font-black">PC 자산 목록</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                관리번호를 누르면 이동 위치와 날짜를 추가할 수 있습니다.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative sm:w-[250px]">
+                <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    reset();
+                  }}
+                  className="h-9 bg-background pl-8"
+                  placeholder="관리번호, 현장, 사용자 검색"
+                />
+              </div>
+              <NativeSelect
+                value={typeFilter}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value);
+                  reset();
+                }}
+              >
+                <NativeSelectOption value="all">모든 장비</NativeSelectOption>
+                <NativeSelectOption value="pc">PC·데스크탑</NativeSelectOption>
+                <NativeSelectOption value="laptop">노트북</NativeSelectOption>
+                <NativeSelectOption value="unknown">미분류</NativeSelectOption>
+              </NativeSelect>
+              <NativeSelect
+                value={placeFilter}
+                onChange={(e) => {
+                  setPlaceFilter(e.target.value);
+                  reset();
+                }}
+              >
+                <NativeSelectOption value="all">모든 위치</NativeSelectOption>
+                <NativeSelectOption value="site">현장</NativeSelectOption>
+                <NativeSelectOption value="office">본사</NativeSelectOption>
+                <NativeSelectOption value="unknown">미확인</NativeSelectOption>
+              </NativeSelect>
+            </div>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[880px] text-left text-sm">
+            <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+              <tr>
+                <th className="px-6 py-3">관리번호 / 구분</th>
+                <th className="px-3 py-3">현재 위치</th>
+                <th className="px-3 py-3">사용자</th>
+                <th className="px-3 py-3">주요 사양</th>
+                <th className="px-3 py-3">최근 일자</th>
+                <th className="px-6 py-3">이력</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((asset) => {
+                const location = currentLocation(asset);
+                return (
+                  <tr
+                    key={asset.id}
+                    className="cursor-pointer border-t transition hover:bg-muted/35"
+                    onClick={() => onSelect(asset.id)}
+                  >
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <span className="grid size-9 place-items-center rounded-xl bg-muted text-primary">
+                          {asset.type === '노트북' ? (
+                            <Laptop className="size-4" />
+                          ) : (
+                            <Monitor className="size-4" />
+                          )}
+                        </span>
+                        <div>
+                          <p className="font-extrabold text-primary hover:underline">
+                            {asset.id}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {asset.type}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="max-w-[220px] px-3 py-3.5">
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{location}</span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <p className="font-semibold">{asset.user}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {asset.title}
+                      </p>
+                    </td>
+                    <td className="max-w-[230px] px-3 py-3.5">
+                      <p className="truncate font-semibold">{asset.cpu}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        RAM {asset.ram} · SSD {asset.ssd}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3.5 text-xs font-semibold">
+                      {formatDate(asset.inDate ?? asset.outDate)}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Status location={location} />
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {asset.history.length +
+                          movements.filter((m) => m.assetRef === asset.id)
+                            .length}
+                        건
+                      </p>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!visible.length && <EmptySearch />}
+        </div>
+        <Pager
+          page={currentPage}
+          pages={pageCount}
+          count={filtered.length}
+          visible={visible.length}
+          onPage={setPage}
+        />
+      </section>
+    </div>
+  );
 }
 
-function CategoryDialog({ open, onOpenChange, onSaved, setMessage }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: (id: string) => Promise<void>; setMessage: (value: string) => void }) {
-  const [name, setName] = useState(''); const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent) { event.preventDefault(); setSaving(true); try { const response = await fetch('/api/catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'category', name }) }); const data = await response.json() as { id?: string; error?: string }; if (!response.ok || !data.id) throw new Error(data.error); setName(''); onOpenChange(false); setMessage('새 카테고리를 만들었습니다.'); await onSaved(data.id); } catch (error) { setMessage(error instanceof Error ? error.message : '카테고리를 만들지 못했습니다.'); } finally { setSaving(false); } }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent><form onSubmit={submit}><DialogHeader><DialogTitle>새 자산 카테고리</DialogTitle><DialogDescription>차량, 공구, 가구처럼 독립적으로 관리할 분류를 만듭니다.</DialogDescription></DialogHeader><label className="form-label mt-5">카테고리명<Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 차량" className="mt-2 h-10" required /></label><DialogFooter className="mt-6"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>취소</Button><Button type="submit" disabled={saving}>{saving ? '저장 중…' : '카테고리 만들기'}</Button></DialogFooter></form></DialogContent></Dialog>;
+function VehicleView({
+  assets,
+  movements,
+  onSelect,
+}: {
+  assets: VehicleAsset[];
+  movements: StoredMovement[];
+  onSelect: (ref: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('current');
+  const [inspectionFilter, setInspectionFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const soon = new Date(today);
+  soon.setDate(soon.getDate() + 60);
+  const currentLocation = (asset: VehicleAsset) =>
+    movements
+      .filter((item) => item.assetRef === asset.registrationNo)
+      .sort((a, b) =>
+        (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt),
+      )
+      .at(-1)?.location ?? asset.user;
+  const inspectionState = (asset: VehicleAsset) => {
+    if (!asset.inspectionExpiry) return 'unknown';
+    const date = new Date(`${asset.inspectionExpiry}T00:00:00`);
+    return date < today ? 'expired' : date <= soon ? 'soon' : 'ok';
+  };
+  const current = assets.filter((asset) => asset.status === '운영 중');
+  const archived = assets.filter((asset) => asset.status !== '운영 중');
+  const premiumTotal = current.reduce(
+    (sum, asset) => sum + (asset.insurancePremium ?? 0),
+    0,
+  );
+  const expired = current.filter(
+    (asset) => inspectionState(asset) === 'expired',
+  ).length;
+  const dueSoon = current.filter(
+    (asset) => inspectionState(asset) === 'soon',
+  ).length;
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLocaleLowerCase('ko');
+    return assets.filter((asset) => {
+      const inspection = inspectionState(asset);
+      return (
+        (!keyword ||
+          [
+            asset.registrationNo,
+            currentLocation(asset),
+            asset.vehicleType,
+            asset.insurer,
+            asset.statusLabel,
+          ].some((value) => value.toLocaleLowerCase('ko').includes(keyword))) &&
+        (statusFilter === 'all' ||
+          (statusFilter === 'current'
+            ? asset.status === '운영 중'
+            : asset.status !== '운영 중')) &&
+        (inspectionFilter === 'all' || inspectionFilter === inspection)
+      );
+    });
+  }, [assets, movements, search, statusFilter, inspectionFilter]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visible = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+  function reset() {
+    setPage(1);
+  }
+  function exportCsv() {
+    const headers = [
+      '차량번호',
+      '사용자·현장',
+      '차량 종류',
+      '검사 만료일',
+      '보험 시작일',
+      '보험 종료일',
+      '보험사',
+      '보험료',
+      '상태',
+    ];
+    const esc = (value: string | number | null) =>
+      `"${String(value ?? '').replaceAll('"', '""')}"`;
+    const rows = filtered.map((asset) =>
+      [
+        asset.registrationNo,
+        currentLocation(asset),
+        asset.vehicleType,
+        asset.inspectionExpiry,
+        asset.insuranceStart,
+        asset.insuranceEnd,
+        asset.insurer,
+        asset.insurancePremium,
+        asset.statusLabel,
+      ]
+        .map(esc)
+        .join(','),
+    );
+    const blob = new Blob([`\uFEFF${headers.join(',')}\n${rows.join('\n')}`], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '차량_자산현황.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+  return (
+    <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
+      <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-extrabold text-primary">차량 전용 관리</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            차량 원장의 사용자·현장, 검사, 보험, 수리 정보를 별도 카테고리에서
+            관리합니다.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          className="w-fit bg-white"
+          onClick={exportCsv}
+        >
+          <Download /> 차량 목록 내보내기
+        </Button>
+      </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary
+          icon={Car}
+          label="운영 차량"
+          value={String(current.length)}
+          note={`처분·이전 이력 ${archived.length}대 별도 보관`}
+          tone="green"
+        />
+        <Summary
+          icon={CalendarClock}
+          label="검사 확인 필요"
+          value={String(expired + dueSoon)}
+          note={`기한 경과 ${expired} · 60일 내 ${dueSoon}`}
+          tone="orange"
+        />
+        <article className="summary-card">
+          <span className="summary-icon tone-blue">
+            <ShieldCheck />
+          </span>
+          <div>
+            <p className="text-xs font-bold text-muted-foreground">
+              연 보험료 합계
+            </p>
+            <p className="mt-2 text-xl font-black tracking-[-.04em]">
+              {formatWon(premiumTotal)}
+            </p>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              운영 차량 입력액 기준
+            </p>
+          </div>
+        </article>
+        <Summary
+          icon={MapPin}
+          label="위치 등록 차량"
+          value={String(
+            current.filter((asset) => currentLocation(asset) !== '미지정')
+              .length,
+          )}
+          note="사용자·현장 또는 추가 이동 위치"
+          tone="violet"
+        />
+      </section>
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+        <div className="border-b px-5 py-4 sm:px-6">
+          <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-[15px] font-black">차량 목록</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                차량번호를 누르면 보험·검사·수리 정보와 이동 이력을 볼 수
+                있습니다.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative sm:w-[245px]">
+                <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    reset();
+                  }}
+                  className="h-9 bg-background pl-8"
+                  placeholder="차량번호, 사용자, 차종 검색"
+                />
+              </div>
+              <NativeSelect
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value);
+                  reset();
+                }}
+              >
+                <NativeSelectOption value="current">
+                  운영 차량
+                </NativeSelectOption>
+                <NativeSelectOption value="archived">
+                  처분·이전
+                </NativeSelectOption>
+                <NativeSelectOption value="all">전체 차량</NativeSelectOption>
+              </NativeSelect>
+              <NativeSelect
+                value={inspectionFilter}
+                onChange={(event) => {
+                  setInspectionFilter(event.target.value);
+                  reset();
+                }}
+              >
+                <NativeSelectOption value="all">
+                  모든 검사 상태
+                </NativeSelectOption>
+                <NativeSelectOption value="expired">
+                  기한 경과
+                </NativeSelectOption>
+                <NativeSelectOption value="soon">
+                  60일 내 만료
+                </NativeSelectOption>
+                <NativeSelectOption value="ok">검사 정상</NativeSelectOption>
+                <NativeSelectOption value="unknown">미입력</NativeSelectOption>
+              </NativeSelect>
+            </div>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1080px] text-left text-sm">
+            <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+              <tr>
+                <th className="px-6 py-3">차량번호 / 상태</th>
+                <th className="px-3 py-3">사용자·현장</th>
+                <th className="px-3 py-3">차량 종류</th>
+                <th className="px-3 py-3">검사 만료일</th>
+                <th className="px-3 py-3">보험사 / 가입기간</th>
+                <th className="px-3 py-3 text-right">보험료</th>
+                <th className="px-6 py-3">이동 이력</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((asset) => {
+                const inspection = inspectionState(asset);
+                const moveCount = movements.filter(
+                  (item) => item.assetRef === asset.registrationNo,
+                ).length;
+                return (
+                  <tr
+                    key={asset.registrationNo}
+                    className="cursor-pointer border-t transition hover:bg-muted/35"
+                    onClick={() => onSelect(asset.registrationNo)}
+                  >
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <span className="grid size-9 place-items-center rounded-xl bg-amber-50 text-amber-700">
+                          <Car className="size-4" />
+                        </span>
+                        <div>
+                          <p className="font-extrabold text-primary hover:underline">
+                            {asset.registrationNo}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {asset.statusLabel}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="max-w-[180px] px-3 py-3.5">
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">
+                          {currentLocation(asset)}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="max-w-[230px] px-3 py-3.5">
+                      <p className="truncate font-semibold">
+                        {asset.vehicleType}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {[
+                          asset.modelYear && `${asset.modelYear}년식`,
+                          asset.transmission,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || '-'}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <p
+                        className={`text-xs font-bold ${inspection === 'expired' ? 'text-red-700' : inspection === 'soon' ? 'text-amber-700' : ''}`}
+                      >
+                        {formatDate(asset.inspectionExpiry)}
+                      </p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {inspection === 'expired'
+                          ? '기한 경과'
+                          : inspection === 'soon'
+                            ? '60일 내 만료'
+                            : inspection === 'ok'
+                              ? '정상'
+                              : '미입력'}
+                      </p>
+                    </td>
+                    <td className="max-w-[185px] px-3 py-3.5">
+                      <p className="truncate font-semibold">
+                        {asset.insurer || '-'}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {formatDate(asset.insuranceStart)} ~{' '}
+                        {formatDate(asset.insuranceEnd)}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3.5 text-right text-xs font-bold">
+                      {formatWon(asset.insurancePremium)}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Status
+                        location={currentLocation(asset)}
+                        label={asset.statusLabel}
+                      />
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        추가 {moveCount}건
+                      </p>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!visible.length && <EmptySearch />}
+        </div>
+        <Pager
+          page={currentPage}
+          pages={pageCount}
+          count={filtered.length}
+          visible={visible.length}
+          onPage={setPage}
+        />
+      </section>
+    </div>
+  );
 }
 
-function AssetDialog({ open, onOpenChange, category, onSaved, setMessage }: { open: boolean; onOpenChange: (open: boolean) => void; category: Category; onSaved: () => Promise<void>; setMessage: (value: string) => void }) {
+function CategoryView({
+  category,
+  assets,
+  onSelect,
+  onAdd,
+}: {
+  category: Category;
+  assets: CustomAsset[];
+  onSelect: (ref: string) => void;
+  onAdd: () => void;
+}) {
+  const [search, setSearch] = useState('');
+  const filtered = assets.filter(
+    (asset) =>
+      !search ||
+      [
+        asset.managementNo,
+        asset.name,
+        asset.currentLocation ?? '',
+        asset.manager ?? '',
+        asset.specification ?? '',
+      ].some((value) =>
+        value.toLocaleLowerCase('ko').includes(search.toLocaleLowerCase('ko')),
+      ),
+  );
+  const totalPrice = assets.reduce(
+    (sum, asset) => sum + (asset.purchasePrice ?? 0),
+    0,
+  );
+  const deployed = assets.filter(
+    (asset) =>
+      asset.status === '현장 배치' ||
+      placeKind(asset.currentLocation ?? '') === 'site',
+  ).length;
+  return (
+    <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
+      <div className="mb-6">
+        <p className="text-sm font-extrabold text-primary">
+          {category.name} 전용 관리
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          다른 카테고리와 분리된 자산 목록과 현황입니다.
+        </p>
+      </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary
+          icon={category.kind === 'container' ? Container : Boxes}
+          label={`${category.name} 전체`}
+          value={String(assets.length)}
+          note="이 카테고리에 등록된 자산"
+          tone="green"
+        />
+        <Summary
+          icon={Building2}
+          label="현장 배치"
+          value={String(deployed)}
+          note="현재 외부 현장에 위치"
+          tone="blue"
+        />
+        <Summary
+          icon={PackageOpen}
+          label="보관·대기"
+          value={String(Math.max(0, assets.length - deployed))}
+          note="본사 보관 또는 기타 상태"
+          tone="violet"
+        />
+        <article className="summary-card">
+          <span className="summary-icon tone-orange">
+            <HardDrive />
+          </span>
+          <div>
+            <p className="text-xs font-bold text-muted-foreground">
+              총 구매 금액
+            </p>
+            <p className="mt-2 text-xl font-black tracking-[-.04em]">
+              {formatWon(totalPrice)}
+            </p>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              구매금액 입력 기준
+            </p>
+          </div>
+        </article>
+      </section>
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+        <div className="flex flex-col justify-between gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+          <div>
+            <h2 className="text-[15px] font-black">
+              {category.name} 자산 목록
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              관리번호를 누르면 세부내역과 이동 이력을 관리할 수 있습니다.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9 pl-8"
+                placeholder="관리번호, 위치 검색"
+              />
+            </div>
+            <Button onClick={onAdd}>
+              <Plus />
+              등록
+            </Button>
+          </div>
+        </div>
+        {filtered.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+                <tr>
+                  <th className="px-6 py-3">관리번호 / 자산명</th>
+                  <th className="px-3 py-3">현재 위치</th>
+                  <th className="px-3 py-3">담당자</th>
+                  <th className="px-3 py-3">규격·모델</th>
+                  <th className="px-3 py-3">구매일</th>
+                  <th className="px-6 py-3">상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((asset) => (
+                  <tr
+                    key={asset.id}
+                    onClick={() => onSelect(asset.managementNo)}
+                    className="cursor-pointer border-t transition hover:bg-muted/35"
+                  >
+                    <td className="px-6 py-4">
+                      <p className="font-extrabold text-primary hover:underline">
+                        {asset.managementNo}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {asset.name}
+                      </p>
+                    </td>
+                    <td className="px-3 py-4 font-semibold">
+                      {asset.currentLocation || '위치 미확인'}
+                    </td>
+                    <td className="px-3 py-4">{asset.manager || '미지정'}</td>
+                    <td className="max-w-[220px] truncate px-3 py-4">
+                      {asset.specification || '-'}
+                    </td>
+                    <td className="px-3 py-4">
+                      {formatDate(asset.purchaseDate)}
+                    </td>
+                    <td className="px-6 py-4">
+                      <Status
+                        location={asset.currentLocation || ''}
+                        label={asset.status}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="grid min-h-[360px] place-items-center px-6 text-center">
+            <div>
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/8 text-primary">
+                {category.kind === 'container' ? (
+                  <Container className="size-7" />
+                ) : (
+                  <Boxes className="size-7" />
+                )}
+              </span>
+              <h3 className="mt-4 text-base font-black">
+                아직 등록된 {category.name} 자산이 없습니다
+              </h3>
+              <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                이 카테고리의 관리번호, 구매정보, 현재 위치를 별도로 등록해
+                관리하세요.
+              </p>
+              <Button className="mt-5" onClick={onAdd}>
+                <Plus />첫 자산 등록하기
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CategoryDialog({
+  open,
+  onOpenChange,
+  onSaved,
+  setMessage,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (id: string) => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setSaving(true); const form = new FormData(event.currentTarget); const payload = Object.fromEntries(form.entries()); try { const response = await fetch('/api/catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'asset', categoryId: category.id, ...payload }) }); const data = await response.json() as { error?: string }; if (!response.ok) throw new Error(data.error); event.currentTarget.reset(); onOpenChange(false); setMessage(`${category.name} 자산을 등록했습니다.`); await onSaved(); } catch (error) { setMessage(error instanceof Error ? error.message : '자산을 등록하지 못했습니다.'); } finally { setSaving(false); } }
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl"><form onSubmit={submit}><DialogHeader><DialogTitle>{category.name} 자산 등록</DialogTitle><DialogDescription>이 카테고리만의 자산으로 별도 관리됩니다.</DialogDescription></DialogHeader><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="관리번호 *" name="managementNo" placeholder={category.kind === 'container' ? 'CNT-001' : '관리번호'} required /><Field label="자산명 *" name="name" placeholder={category.kind === 'container' ? '20FT 사무용 컨테이너' : '자산명'} required /><Field label="규격·모델" name="specification" placeholder="규격 또는 모델명" /><Field label="구매일" name="purchaseDate" type="date" /><Field label="구매금액" name="purchasePrice" type="number" placeholder="원 단위" /><Field label="현재 위치" name="currentLocation" placeholder="본사 창고 또는 현장명" /><Field label="담당자" name="manager" placeholder="담당자명" /><label className="form-label">상태<NativeSelect name="status" className="mt-2 w-full"><NativeSelectOption value="보관 중">보관 중</NativeSelectOption><NativeSelectOption value="현장 배치">현장 배치</NativeSelectOption><NativeSelectOption value="수리 중">수리 중</NativeSelectOption><NativeSelectOption value="폐기">폐기</NativeSelectOption></NativeSelect></label><label className="form-label sm:col-span-2">비고<textarea name="note" className="mt-2 min-h-20 w-full rounded-lg border bg-transparent p-2.5 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/20" placeholder="관리 메모" /></label></div><DialogFooter className="mt-6"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>취소</Button><Button type="submit" disabled={saving}>{saving ? '저장 중…' : '자산 등록'}</Button></DialogFooter></form></DialogContent></Dialog>;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const response = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'category', name }),
+      });
+      const data = (await response.json()) as { id?: string; error?: string };
+      if (!response.ok || !data.id) throw new Error(data.error);
+      setName('');
+      onOpenChange(false);
+      setMessage('새 카테고리를 만들었습니다.');
+      await onSaved(data.id);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : '카테고리를 만들지 못했습니다.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <form onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle>새 자산 카테고리</DialogTitle>
+            <DialogDescription>
+              차량, 공구, 가구처럼 독립적으로 관리할 분류를 만듭니다.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="form-label mt-5">
+            카테고리명
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="예: 차량"
+              className="mt-2 h-10"
+              required
+            />
+          </label>
+          <DialogFooter className="mt-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              취소
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? '저장 중…' : '카테고리 만들기'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-function AssetDetail({ asset, open, onOpenChange, onMovementSaved, setMessage }: { asset: DetailAsset | null; open: boolean; onOpenChange: (open: boolean) => void; onMovementSaved: () => Promise<void>; setMessage: (value: string) => void }) {
-  const [adding, setAdding] = useState(false); const [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!asset) return; setSaving(true); const form = new FormData(event.currentTarget); try { const response = await fetch('/api/catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'movement', assetRef: asset.ref, ...Object.fromEntries(form.entries()) }) }); const data = await response.json() as { error?: string }; if (!response.ok) throw new Error(data.error); event.currentTarget.reset(); setAdding(false); setMessage(`${asset.ref}의 새 위치와 이동일을 저장했습니다.`); await onMovementSaved(); } catch (error) { setMessage(error instanceof Error ? error.message : '이동 이력을 저장하지 못했습니다.'); } finally { setSaving(false); } }
-  return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className="w-[min(94vw,600px)] overflow-y-auto sm:max-w-[600px]"><SheetHeader className="border-b p-6 pr-14"><SheetTitle className="text-xl font-black tracking-tight">{asset?.ref}</SheetTitle><SheetDescription>{asset?.categoryName} · {asset?.name}</SheetDescription></SheetHeader>{asset && <div className="space-y-6 px-6 pb-8"><div className="rounded-2xl bg-emerald-50 p-4"><div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><MapPin className="size-5" /></span><div><p className="text-[11px] font-bold text-muted-foreground">현재 위치</p><p className="mt-1 text-base font-black">{asset.currentLocation}</p><p className="mt-1 text-xs text-muted-foreground">{asset.manager} · {asset.status}</p></div></div></div>
-      <section className="rounded-2xl border border-primary/20 bg-primary/[.035] p-4"><div className="flex items-center justify-between"><div><h3 className="text-sm font-black">다른 위치로 이동</h3><p className="mt-0.5 text-[11px] text-muted-foreground">새 위치와 날짜를 이동 이력에 추가합니다.</p></div><Button size="sm" variant={adding ? 'outline' : 'default'} onClick={() => setAdding((value) => !value)}>{adding ? <X /> : <Truck />}{adding ? '닫기' : '이동 등록'}</Button></div>{adding && <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-primary/10 pt-4 sm:grid-cols-2"><Field label="이동할 위치 *" name="location" placeholder="현장명 또는 보관 장소" required /><Field label="이동일 *" name="startDate" type="date" required /><Field label="종료일 (선택)" name="endDate" type="date" /><Field label="이동 메모" name="note" placeholder="담당자, 이동 사유 등" /><div className="sm:col-span-2"><Button type="submit" className="w-full" disabled={saving}>{saving ? '저장 중…' : '위치 및 날짜 저장'}</Button></div></form>}</section>
-      <section><h3 className="section-label">자산 정보</h3><div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border"><Spec label="자산명" value={asset.name} /><Spec label="카테고리" value={asset.categoryName} /><Spec label="규격·사양" value={asset.specification} /><Spec label="담당자" value={asset.manager} /><Spec label="구매일" value={formatDate(asset.purchaseDate)} /><Spec label="구매금액" value={formatWon(asset.purchasePrice)} /></div></section>
-      {(asset.note || asset.warning) && <section><h3 className="section-label">관리 메모</h3><div className="mt-3 rounded-2xl border bg-muted/35 p-4 text-xs leading-relaxed">{asset.warning && <p className="mb-2 flex gap-2 font-bold text-red-700"><AlertTriangle className="size-3.5" />{asset.warning}</p>}<p>{asset.note}</p></div></section>}
-      <section><div className="flex items-center justify-between"><h3 className="section-label">전체 이동 이력</h3><span className="text-[10px] font-bold text-muted-foreground">총 {asset.history.length}건</span></div>{asset.history.length ? <div className="mt-4">{[...asset.history].reverse().map((item, index) => <div key={`${item.location}-${item.startDate}-${index}`} className="relative flex gap-4 pb-5 last:pb-0"><div className="relative flex w-5 justify-center"><span className={`z-10 mt-1.5 size-2.5 rounded-full border-2 border-white ${index === 0 ? 'bg-emerald-500 ring-4 ring-emerald-50' : 'bg-slate-300'}`} />{index < asset.history.length - 1 && <span className="absolute bottom-0 top-3 w-px bg-border" />}</div><div className="min-w-0"><div className="flex items-center gap-2"><p className="text-sm font-extrabold">{item.location}</p>{index === 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">현재</span>}</div><p className="mt-1 text-[11px] text-muted-foreground">시작 {formatDate(item.startDate)} · 종료 {formatDate(item.endDate)}</p>{item.manager && <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"><UserRound className="size-3" />{item.manager}</p>}{item.note && <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">{item.note}</p>}</div></div>)}</div> : <div className="mt-3 rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">아직 이동 이력이 없습니다.</div>}</section>
-    </div>}</SheetContent></Sheet>;
+function AssetDialog({
+  open,
+  onOpenChange,
+  category,
+  onSaved,
+  setMessage,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  category: Category;
+  onSaved: () => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    const form = new FormData(event.currentTarget);
+    const payload = Object.fromEntries(form.entries());
+    try {
+      const response = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'asset',
+          categoryId: category.id,
+          ...payload,
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error);
+      event.currentTarget.reset();
+      onOpenChange(false);
+      setMessage(`${category.name} 자산을 등록했습니다.`);
+      await onSaved();
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : '자산을 등록하지 못했습니다.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <form onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle>{category.name} 자산 등록</DialogTitle>
+            <DialogDescription>
+              이 카테고리만의 자산으로 별도 관리됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Field
+              label="관리번호 *"
+              name="managementNo"
+              placeholder={
+                category.kind === 'container' ? 'CNT-001' : '관리번호'
+              }
+              required
+            />
+            <Field
+              label="자산명 *"
+              name="name"
+              placeholder={
+                category.kind === 'container'
+                  ? '20FT 사무용 컨테이너'
+                  : '자산명'
+              }
+              required
+            />
+            <Field
+              label="규격·모델"
+              name="specification"
+              placeholder="규격 또는 모델명"
+            />
+            <Field label="구매일" name="purchaseDate" type="date" />
+            <Field
+              label="구매금액"
+              name="purchasePrice"
+              type="number"
+              placeholder="원 단위"
+            />
+            <Field
+              label="현재 위치"
+              name="currentLocation"
+              placeholder="본사 창고 또는 현장명"
+            />
+            <Field label="담당자" name="manager" placeholder="담당자명" />
+            <label className="form-label">
+              상태
+              <NativeSelect name="status" className="mt-2 w-full">
+                <NativeSelectOption value="보관 중">보관 중</NativeSelectOption>
+                <NativeSelectOption value="현장 배치">
+                  현장 배치
+                </NativeSelectOption>
+                <NativeSelectOption value="수리 중">수리 중</NativeSelectOption>
+                <NativeSelectOption value="폐기">폐기</NativeSelectOption>
+              </NativeSelect>
+            </label>
+            <label className="form-label sm:col-span-2">
+              비고
+              <textarea
+                name="note"
+                className="mt-2 min-h-20 w-full rounded-lg border bg-transparent p-2.5 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/20"
+                placeholder="관리 메모"
+              />
+            </label>
+          </div>
+          <DialogFooter className="mt-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              취소
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? '저장 중…' : '자산 등록'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-function Field({ label, name, ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) { return <label className="form-label">{label}<Input name={name} className="mt-2 h-10" {...props} /></label>; }
-function Summary({ icon: Icon, label, value, note, tone }: { icon: typeof Box; label: string; value: string; note: string; tone: string }) { return <article className="summary-card"><span className={`summary-icon tone-${tone}`}><Icon /></span><div><p className="text-xs font-bold text-muted-foreground">{label}</p><p className="mt-2 text-[28px] font-black tracking-[-.05em]">{value}<span className="ml-1 text-xs font-bold">개</span></p><p className="mt-1 text-[11px] text-muted-foreground">{note}</p></div></article>; }
-function Status({ location, label }: { location: string; label?: string }) { const kind = placeKind(location); return <span className={`status ${kind === 'site' ? 'status-active' : kind === 'office' ? 'status-idle' : 'status-unknown'}`}><i />{label ?? (kind === 'site' ? '현장 배치' : kind === 'office' ? '본사 보유' : '확인 필요')}</span>; }
-function Spec({ label, value }: { label: string; value: string }) { return <div className="bg-card p-3"><p className="text-[10px] font-bold text-muted-foreground">{label}</p><p className="mt-1 truncate text-xs font-extrabold" title={value}>{value || '-'}</p></div>; }
-function EmptySearch() { return <div className="grid min-h-60 place-items-center text-center"><div><Search className="mx-auto size-7 text-muted-foreground" /><p className="mt-3 font-bold">검색 결과가 없습니다</p><p className="mt-1 text-xs text-muted-foreground">다른 검색어나 필터를 선택해 보세요.</p></div></div>; }
-function Pager({ page, pages, count, visible, onPage }: { page: number; pages: number; count: number; visible: number; onPage: (page: number) => void }) { return <div className="flex items-center justify-between border-t px-5 py-3 sm:px-6"><p className="text-xs text-muted-foreground">총 <b className="text-foreground">{count}</b>개 · 현재 {visible}개 표시</p><div className="flex items-center gap-1"><Button variant="outline" size="icon-sm" disabled={page === 1} onClick={() => onPage(page - 1)}><ChevronLeft /></Button><span className="min-w-20 text-center text-xs font-bold">{page} / {pages}</span><Button variant="outline" size="icon-sm" disabled={page === pages} onClick={() => onPage(page + 1)}><ChevronRight /></Button></div></div>; }
+function AssetDetail({
+  asset,
+  open,
+  onOpenChange,
+  onMovementSaved,
+  setMessage,
+}: {
+  asset: DetailAsset | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onMovementSaved: () => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!asset) return;
+    setSaving(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      const response = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'movement',
+          assetRef: asset.ref,
+          ...Object.fromEntries(form.entries()),
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error);
+      event.currentTarget.reset();
+      setAdding(false);
+      setMessage(`${asset.ref}의 새 위치와 이동일을 저장했습니다.`);
+      await onMovementSaved();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : '이동 이력을 저장하지 못했습니다.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-[min(94vw,600px)] overflow-y-auto sm:max-w-[600px]">
+        <SheetHeader className="border-b p-6 pr-14">
+          <SheetTitle className="text-xl font-black tracking-tight">
+            {asset?.ref}
+          </SheetTitle>
+          <SheetDescription>
+            {asset?.categoryName} · {asset?.name}
+          </SheetDescription>
+        </SheetHeader>
+        {asset && (
+          <div className="space-y-6 px-6 pb-8">
+            <div className="rounded-2xl bg-emerald-50 p-4">
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <MapPin className="size-5" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold text-muted-foreground">
+                    현재 위치
+                  </p>
+                  <p className="mt-1 text-base font-black">
+                    {asset.currentLocation}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {asset.manager} · {asset.status}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <section className="rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-black">다른 위치로 이동</h3>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    새 위치와 날짜를 이동 이력에 추가합니다.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant={adding ? 'outline' : 'default'}
+                  onClick={() => setAdding((value) => !value)}
+                >
+                  {adding ? <X /> : <Truck />}
+                  {adding ? '닫기' : '이동 등록'}
+                </Button>
+              </div>
+              {adding && (
+                <form
+                  onSubmit={submit}
+                  className="mt-4 grid gap-3 border-t border-primary/10 pt-4 sm:grid-cols-2"
+                >
+                  <Field
+                    label="이동할 위치 *"
+                    name="location"
+                    placeholder="현장명 또는 보관 장소"
+                    required
+                  />
+                  <Field
+                    label="이동일 *"
+                    name="startDate"
+                    type="date"
+                    required
+                  />
+                  <Field label="종료일 (선택)" name="endDate" type="date" />
+                  <Field
+                    label="이동 메모"
+                    name="note"
+                    placeholder="담당자, 이동 사유 등"
+                  />
+                  <div className="sm:col-span-2">
+                    <Button type="submit" className="w-full" disabled={saving}>
+                      {saving ? '저장 중…' : '위치 및 날짜 저장'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </section>
+            <section>
+              <h3 className="section-label">자산 정보</h3>
+              <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border">
+                <Spec label="자산명" value={asset.name} />
+                <Spec label="카테고리" value={asset.categoryName} />
+                <Spec label="규격·사양" value={asset.specification} />
+                <Spec label="담당자" value={asset.manager} />
+                <Spec label="구매일" value={formatDate(asset.purchaseDate)} />
+                <Spec label="구매금액" value={formatWon(asset.purchasePrice)} />
+              </div>
+            </section>
+            {asset.vehicle && (
+              <section>
+                <h3 className="section-label">검사·보험 정보</h3>
+                <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border">
+                  <Spec
+                    label="검사 유효기간"
+                    value={asset.vehicle.inspectionPeriod || '-'}
+                  />
+                  <Spec
+                    label="검사 만료일"
+                    value={formatDate(asset.vehicle.inspectionExpiry)}
+                  />
+                  <Spec label="보험사" value={asset.vehicle.insurer || '-'} />
+                  <Spec
+                    label="보험 가입기간"
+                    value={`${formatDate(asset.vehicle.insuranceStart)} ~ ${formatDate(asset.vehicle.insuranceEnd)}`}
+                  />
+                  <Spec
+                    label="보험료"
+                    value={formatWon(asset.vehicle.insurancePremium)}
+                  />
+                  <Spec
+                    label="긴급출동"
+                    value={
+                      [
+                        asset.vehicle.emergencyCoverage,
+                        asset.vehicle.emergencyPhone,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || '-'
+                    }
+                  />
+                  <Spec
+                    label="운전자 범위"
+                    value={asset.vehicle.driverScope || '-'}
+                  />
+                  <Spec
+                    label="차량가액"
+                    value={
+                      asset.vehicle.vehicleValueManwon
+                        ? `${new Intl.NumberFormat('ko-KR').format(asset.vehicle.vehicleValueManwon)}만원`
+                        : '-'
+                    }
+                  />
+                </div>
+              </section>
+            )}
+            {(asset.note || asset.warning) && (
+              <section>
+                <h3 className="section-label">관리 메모</h3>
+                <div className="mt-3 rounded-2xl border bg-muted/35 p-4 text-xs leading-relaxed">
+                  {asset.warning && (
+                    <p className="mb-2 flex gap-2 font-bold text-red-700">
+                      <AlertTriangle className="size-3.5" />
+                      {asset.warning}
+                    </p>
+                  )}
+                  <p>{asset.note}</p>
+                </div>
+              </section>
+            )}
+            {asset.vehicle?.repairHistory && (
+              <section>
+                <h3 className="section-label">자동차 수리 내역</h3>
+                <div className="mt-3 whitespace-pre-line rounded-2xl border bg-muted/35 p-4 text-xs leading-relaxed">
+                  {asset.vehicle.repairHistory}
+                </div>
+              </section>
+            )}
+            <section>
+              <div className="flex items-center justify-between">
+                <h3 className="section-label">전체 이동 이력</h3>
+                <span className="text-[10px] font-bold text-muted-foreground">
+                  총 {asset.history.length}건
+                </span>
+              </div>
+              {asset.history.length ? (
+                <div className="mt-4">
+                  {[...asset.history].reverse().map((item, index) => (
+                    <div
+                      key={`${item.location}-${item.startDate}-${index}`}
+                      className="relative flex gap-4 pb-5 last:pb-0"
+                    >
+                      <div className="relative flex w-5 justify-center">
+                        <span
+                          className={`z-10 mt-1.5 size-2.5 rounded-full border-2 border-white ${index === 0 ? 'bg-emerald-500 ring-4 ring-emerald-50' : 'bg-slate-300'}`}
+                        />
+                        {index < asset.history.length - 1 && (
+                          <span className="absolute bottom-0 top-3 w-px bg-border" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-extrabold">
+                            {item.location}
+                          </p>
+                          {index === 0 && (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+                              현재
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          시작 {formatDate(item.startDate)} · 종료{' '}
+                          {formatDate(item.endDate)}
+                        </p>
+                        {item.manager && (
+                          <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <UserRound className="size-3" />
+                            {item.manager}
+                          </p>
+                        )}
+                        {item.note && (
+                          <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">
+                            {item.note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-3 rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">
+                  아직 이동 이력이 없습니다.
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Field({
+  label,
+  name,
+  ...props
+}: { label: string; name: string } & React.ComponentProps<typeof Input>) {
+  return (
+    <label className="form-label">
+      {label}
+      <Input name={name} className="mt-2 h-10" {...props} />
+    </label>
+  );
+}
+function Summary({
+  icon: Icon,
+  label,
+  value,
+  note,
+  tone,
+}: {
+  icon: typeof Box;
+  label: string;
+  value: string;
+  note: string;
+  tone: string;
+}) {
+  return (
+    <article className="summary-card">
+      <span className={`summary-icon tone-${tone}`}>
+        <Icon />
+      </span>
+      <div>
+        <p className="text-xs font-bold text-muted-foreground">{label}</p>
+        <p className="mt-2 text-[28px] font-black tracking-[-.05em]">
+          {value}
+          <span className="ml-1 text-xs font-bold">개</span>
+        </p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
+      </div>
+    </article>
+  );
+}
+function Status({ location, label }: { location: string; label?: string }) {
+  const kind = placeKind(location);
+  return (
+    <span
+      className={`status ${kind === 'site' ? 'status-active' : kind === 'office' ? 'status-idle' : 'status-unknown'}`}
+    >
+      <i />
+      {label ??
+        (kind === 'site'
+          ? '현장 배치'
+          : kind === 'office'
+            ? '본사 보유'
+            : '확인 필요')}
+    </span>
+  );
+}
+function Spec({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-card p-3">
+      <p className="text-[10px] font-bold text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-xs font-extrabold" title={value}>
+        {value || '-'}
+      </p>
+    </div>
+  );
+}
+function EmptySearch() {
+  return (
+    <div className="grid min-h-60 place-items-center text-center">
+      <div>
+        <Search className="mx-auto size-7 text-muted-foreground" />
+        <p className="mt-3 font-bold">검색 결과가 없습니다</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          다른 검색어나 필터를 선택해 보세요.
+        </p>
+      </div>
+    </div>
+  );
+}
+function Pager({
+  page,
+  pages,
+  count,
+  visible,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  count: number;
+  visible: number;
+  onPage: (page: number) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between border-t px-5 py-3 sm:px-6">
+      <p className="text-xs text-muted-foreground">
+        총 <b className="text-foreground">{count}</b>개 · 현재 {visible}개 표시
+      </p>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          disabled={page === 1}
+          onClick={() => onPage(page - 1)}
+        >
+          <ChevronLeft />
+        </Button>
+        <span className="min-w-20 text-center text-xs font-bold">
+          {page} / {pages}
+        </span>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          disabled={page === pages}
+          onClick={() => onPage(page + 1)}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+    </div>
+  );
+}

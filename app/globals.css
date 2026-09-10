@@ -110,6 +110,7 @@ body {
   .status-unknown i { @apply bg-slate-400; }
   .section-label { @apply text-[11px] font-black tracking-[.08em] text-muted-foreground uppercase; }
   .location-donut { background: conic-gradient(#6ee7b7 0 23%, #7dd3fc 23% 78%, #fcd34d 78% 100%); }
+  .form-label { @apply block text-xs font-bold text-foreground; }
 }
 
 .dark {

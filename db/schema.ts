@@ -1,39 +1,65 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
-export const categories = sqliteTable('categories', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  kind: text('kind').notNull().default('custom'),
-  color: text('color').notNull().default('emerald'),
-  createdAt: text('created_at').notNull(),
-}, (table) => [uniqueIndex('idx_categories_name').on(table.name)]);
+export const categories = sqliteTable(
+  'categories',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    kind: text('kind').notNull().default('custom'),
+    color: text('color').notNull().default('emerald'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('idx_categories_name').on(table.name)],
+);
 
-export const assets = sqliteTable('assets', {
-  id: text('id').primaryKey(),
-  categoryId: text('category_id').notNull().references(() => categories.id),
-  managementNo: text('management_no').notNull(),
-  name: text('name').notNull(),
-  specification: text('specification'),
-  purchaseDate: text('purchase_date'),
-  purchasePrice: integer('purchase_price'),
-  currentLocation: text('current_location'),
-  manager: text('manager'),
-  status: text('status').notNull().default('보관 중'),
-  note: text('note'),
-  createdAt: text('created_at').notNull(),
+export const assets = sqliteTable(
+  'assets',
+  {
+    id: text('id').primaryKey(),
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id),
+    managementNo: text('management_no').notNull(),
+    name: text('name').notNull(),
+    specification: text('specification'),
+    purchaseDate: text('purchase_date'),
+    purchasePrice: integer('purchase_price'),
+    currentLocation: text('current_location'),
+    manager: text('manager'),
+    status: text('status').notNull().default('보관 중'),
+    note: text('note'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_assets_management_no').on(table.managementNo),
+    index('idx_assets_category_id').on(table.categoryId),
+    index('idx_assets_current_location').on(table.currentLocation),
+  ],
+);
+
+export const assetMovements = sqliteTable(
+  'asset_movements',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    assetRef: text('asset_ref').notNull(),
+    location: text('location').notNull(),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    note: text('note'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('idx_asset_movements_asset_ref').on(table.assetRef)],
+);
+
+export const vehicleOverrides = sqliteTable('vehicle_overrides', {
+  sourceRegistrationNo: text('source_registration_no').primaryKey(),
+  dataJson: text('data_json').notNull(),
   updatedAt: text('updated_at').notNull(),
-}, (table) => [
-  uniqueIndex('idx_assets_management_no').on(table.managementNo),
-  index('idx_assets_category_id').on(table.categoryId),
-  index('idx_assets_current_location').on(table.currentLocation),
-]);
-
-export const assetMovements = sqliteTable('asset_movements', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  assetRef: text('asset_ref').notNull(),
-  location: text('location').notNull(),
-  startDate: text('start_date'),
-  endDate: text('end_date'),
-  note: text('note'),
-  createdAt: text('created_at').notNull(),
-}, (table) => [index('idx_asset_movements_asset_ref').on(table.assetRef)]);
+});

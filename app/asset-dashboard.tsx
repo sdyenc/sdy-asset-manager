@@ -78,14 +78,17 @@ type PcAsset = {
   history: PcHistory[];
 };
 type VehicleAsset = {
+  sourceRegistrationNo?: string;
   registrationNo: string;
   user: string;
   completionDate: string;
   vehicleType: string;
   inspectionPeriod: string;
+  inspectionDate?: string | null;
   inspectionExpiry: string | null;
   useStartDate: string | null;
   useStartText: string;
+  purchasePrice?: number | null;
   insuranceStart: string | null;
   insuranceEnd: string | null;
   insurer: string;
@@ -101,6 +104,11 @@ type VehicleAsset = {
   equipment: string;
   status: string;
   statusLabel: string;
+};
+type VehicleOverride = {
+  sourceRegistrationNo: string;
+  data: Partial<VehicleAsset>;
+  updatedAt: string;
 };
 type Category = {
   id: string;
@@ -175,6 +183,12 @@ function placeKind(location: string) {
 function formatDate(value: string | null) {
   return value ? value.replaceAll('-', '. ') : '-';
 }
+function periodStart(value: string) {
+  const match = value.match(/(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+  return match
+    ? `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
+    : null;
+}
 function formatWon(value: number | null) {
   return value ? `${new Intl.NumberFormat('ko-KR').format(value)}원` : '-';
 }
@@ -189,6 +203,9 @@ export default function AssetDashboard({
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [customAssets, setCustomAssets] = useState<CustomAsset[]>([]);
   const [movements, setMovements] = useState<StoredMovement[]>([]);
+  const [vehicleOverrides, setVehicleOverrides] = useState<VehicleOverride[]>(
+    [],
+  );
   const [activeCategory, setActiveCategory] = useState('pc');
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -203,6 +220,7 @@ export default function AssetDashboard({
         categories?: Category[];
         assets?: CustomAsset[];
         movements?: StoredMovement[];
+        vehicleOverrides?: VehicleOverride[];
         error?: string;
       };
       if (!response.ok) throw new Error(data.error);
@@ -211,6 +229,7 @@ export default function AssetDashboard({
       );
       setCustomAssets(data.assets ?? []);
       setMovements(data.movements ?? []);
+      setVehicleOverrides(data.vehicleOverrides ?? []);
     } catch {
       setMessage(
         '저장소 연결을 확인하고 있습니다. PC 데이터는 계속 볼 수 있습니다.',
@@ -221,6 +240,23 @@ export default function AssetDashboard({
   useEffect(() => {
     void loadCatalog();
   }, []);
+
+  const vehicles = useMemo(
+    () =>
+      initialVehicles.map((asset) => {
+        const override = vehicleOverrides.find(
+          (item) => item.sourceRegistrationNo === asset.registrationNo,
+        );
+        return {
+          ...asset,
+          inspectionDate: periodStart(asset.inspectionPeriod),
+          purchasePrice: null,
+          ...override?.data,
+          sourceRegistrationNo: asset.registrationNo,
+        };
+      }),
+    [initialVehicles, vehicleOverrides],
+  );
 
   const category =
     categories.find((item) => item.id === activeCategory) ??
@@ -270,7 +306,7 @@ export default function AssetDashboard({
         pc,
       } satisfies DetailAsset;
     }
-    const vehicle = initialVehicles.find(
+    const vehicle = vehicles.find(
       (item) => item.registrationNo === selectedRef,
     );
     if (vehicle) {
@@ -308,9 +344,7 @@ export default function AssetDashboard({
         manager: vehicle.user,
         status: vehicle.statusLabel,
         purchaseDate: vehicle.useStartDate,
-        purchasePrice: vehicle.vehicleValueManwon
-          ? vehicle.vehicleValueManwon * 10000
-          : null,
+        purchasePrice: vehicle.purchasePrice ?? null,
         note: vehicle.note,
         warning: '',
         history: [...base, ...added],
@@ -361,7 +395,7 @@ export default function AssetDashboard({
     selectedRef,
     movements,
     initialAssets,
-    initialVehicles,
+    vehicles,
     customAssets,
     categories,
   ]);
@@ -379,7 +413,7 @@ export default function AssetDashboard({
         categories={categories}
         active={activeCategory}
         pcCount={initialAssets.length}
-        vehicleCount={initialVehicles.length}
+        vehicleCount={vehicles.length}
         customAssets={customAssets}
         open={mobileMenu}
         onClose={() => setMobileMenu(false)}
@@ -443,7 +477,7 @@ export default function AssetDashboard({
           />
         ) : activeCategory === 'vehicle' ? (
           <VehicleView
-            assets={initialVehicles}
+            assets={vehicles}
             movements={movements}
             onSelect={setSelectedRef}
           />
@@ -479,6 +513,10 @@ export default function AssetDashboard({
         open={Boolean(selectedRef)}
         onOpenChange={(open) => !open && setSelectedRef(null)}
         onMovementSaved={loadCatalog}
+        onVehicleSaved={async (registrationNo) => {
+          await loadCatalog();
+          setSelectedRef(registrationNo);
+        }}
         setMessage={setMessage}
       />
     </main>
@@ -907,6 +945,7 @@ function VehicleView({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('current');
   const [inspectionFilter, setInspectionFilter] = useState('all');
+  const [insuranceFilter, setInsuranceFilter] = useState('all');
   const [page, setPage] = useState(1);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -924,6 +963,11 @@ function VehicleView({
     const date = new Date(`${asset.inspectionExpiry}T00:00:00`);
     return date < today ? 'expired' : date <= soon ? 'soon' : 'ok';
   };
+  const insuranceState = (asset: VehicleAsset) => {
+    if (!asset.insuranceEnd) return 'unknown';
+    const date = new Date(`${asset.insuranceEnd}T00:00:00`);
+    return date < today ? 'expired' : date <= soon ? 'soon' : 'ok';
+  };
   const current = assets.filter((asset) => asset.status === '운영 중');
   const archived = assets.filter((asset) => asset.status !== '운영 중');
   const premiumTotal = current.reduce(
@@ -936,10 +980,17 @@ function VehicleView({
   const dueSoon = current.filter(
     (asset) => inspectionState(asset) === 'soon',
   ).length;
+  const insuranceExpired = current.filter(
+    (asset) => insuranceState(asset) === 'expired',
+  ).length;
+  const insuranceDueSoon = current.filter(
+    (asset) => insuranceState(asset) === 'soon',
+  ).length;
   const filtered = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('ko');
     return assets.filter((asset) => {
       const inspection = inspectionState(asset);
+      const insurance = insuranceState(asset);
       return (
         (!keyword ||
           [
@@ -953,10 +1004,18 @@ function VehicleView({
           (statusFilter === 'current'
             ? asset.status === '운영 중'
             : asset.status !== '운영 중')) &&
-        (inspectionFilter === 'all' || inspectionFilter === inspection)
+        (inspectionFilter === 'all' || inspectionFilter === inspection) &&
+        (insuranceFilter === 'all' || insuranceFilter === insurance)
       );
     });
-  }, [assets, movements, search, statusFilter, inspectionFilter]);
+  }, [
+    assets,
+    movements,
+    search,
+    statusFilter,
+    inspectionFilter,
+    insuranceFilter,
+  ]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice(
@@ -1039,6 +1098,14 @@ function VehicleView({
           tone="orange"
           unit="대"
         />
+        <Summary
+          icon={ShieldCheck}
+          label="보험 확인 필요"
+          value={String(insuranceExpired + insuranceDueSoon)}
+          note={`기한 경과 ${insuranceExpired} · 60일 내 ${insuranceDueSoon}`}
+          tone="red"
+          unit="대"
+        />
         <article className="summary-card summary-blue">
           <span className="summary-icon tone-blue">
             <ShieldCheck />
@@ -1055,17 +1122,6 @@ function VehicleView({
             </p>
           </div>
         </article>
-        <Summary
-          icon={MapPin}
-          label="위치 등록 차량"
-          value={String(
-            current.filter((asset) => currentLocation(asset) !== '미지정')
-              .length,
-          )}
-          note="사용자·현장 또는 추가 이동 위치"
-          tone="violet"
-          unit="대"
-        />
       </section>
       <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
         <div className="border-b px-5 py-4 sm:px-6">
@@ -1124,6 +1180,27 @@ function VehicleView({
                 <NativeSelectOption value="ok">검사 정상</NativeSelectOption>
                 <NativeSelectOption value="unknown">미입력</NativeSelectOption>
               </NativeSelect>
+              <NativeSelect
+                value={insuranceFilter}
+                onChange={(event) => {
+                  setInsuranceFilter(event.target.value);
+                  reset();
+                }}
+              >
+                <NativeSelectOption value="all">
+                  모든 보험 상태
+                </NativeSelectOption>
+                <NativeSelectOption value="expired">
+                  보험 기한 경과
+                </NativeSelectOption>
+                <NativeSelectOption value="soon">
+                  보험 60일 내 만료
+                </NativeSelectOption>
+                <NativeSelectOption value="ok">보험 정상</NativeSelectOption>
+                <NativeSelectOption value="unknown">
+                  보험 미입력
+                </NativeSelectOption>
+              </NativeSelect>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
@@ -1176,6 +1253,35 @@ function VehicleView({
                 }
               </b>
             </button>
+            <span className="ml-1 border-l pl-3 text-[10px] font-black tracking-[.08em] text-muted-foreground">
+              보험
+            </span>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-red-700 ${insuranceFilter === 'expired' ? 'vehicle-alert-filter-active' : 'border-red-200 bg-red-50'}`}
+              onClick={() => {
+                setInsuranceFilter(
+                  insuranceFilter === 'expired' ? 'all' : 'expired',
+                );
+                setStatusFilter('current');
+                reset();
+              }}
+            >
+              <CircleAlert className="size-3.5" />
+              보험 기한 경과 <b>{insuranceExpired}</b>
+            </button>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-amber-800 ${insuranceFilter === 'soon' ? 'vehicle-alert-filter-active' : 'border-amber-200 bg-amber-50'}`}
+              onClick={() => {
+                setInsuranceFilter(insuranceFilter === 'soon' ? 'all' : 'soon');
+                setStatusFilter('current');
+                reset();
+              }}
+            >
+              <Clock3 className="size-3.5" />
+              보험 60일 내 만료 <b>{insuranceDueSoon}</b>
+            </button>
             <button
               type="button"
               className={`vehicle-alert-filter text-slate-600 ${statusFilter === 'archived' ? 'vehicle-alert-filter-active' : 'border-slate-200 bg-slate-50'}`}
@@ -1184,6 +1290,7 @@ function VehicleView({
                   statusFilter === 'archived' ? 'current' : 'archived',
                 );
                 setInspectionFilter('all');
+                setInsuranceFilter('all');
                 reset();
               }}
             >
@@ -1208,13 +1315,14 @@ function VehicleView({
             <tbody>
               {visible.map((asset) => {
                 const inspection = inspectionState(asset);
+                const insurance = insuranceState(asset);
                 const moveCount = movements.filter(
                   (item) => item.assetRef === asset.registrationNo,
                 ).length;
                 return (
                   <tr
                     key={asset.registrationNo}
-                    className={`cursor-pointer border-t transition hover:bg-muted/45 ${asset.status !== '운영 중' ? 'vehicle-row-archived' : inspection === 'expired' ? 'vehicle-row-expired' : inspection === 'soon' ? 'vehicle-row-soon' : ''}`}
+                    className={`cursor-pointer border-t transition hover:bg-muted/45 ${asset.status !== '운영 중' ? 'vehicle-row-archived' : inspection === 'expired' || insurance === 'expired' ? 'vehicle-row-expired' : inspection === 'soon' || insurance === 'soon' ? 'vehicle-row-soon' : ''}`}
                     onClick={() => onSelect(asset.registrationNo)}
                   >
                     <td className="px-6 py-3.5">
@@ -1267,6 +1375,9 @@ function VehicleView({
                         {formatDate(asset.insuranceStart)} ~{' '}
                         {formatDate(asset.insuranceEnd)}
                       </p>
+                      <div className="mt-1.5">
+                        <InsuranceBadge state={insurance} />
+                      </div>
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-bold">
                       {formatWon(asset.insurancePremium)}
@@ -1692,15 +1803,18 @@ function AssetDetail({
   open,
   onOpenChange,
   onMovementSaved,
+  onVehicleSaved,
   setMessage,
 }: {
   asset: DetailAsset | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onMovementSaved: () => Promise<void>;
+  onVehicleSaved: (registrationNo: string) => Promise<void>;
   setMessage: (value: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState(false);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1772,6 +1886,42 @@ function AssetDetail({
                 </div>
               </div>
             </div>
+            {asset.vehicle && (
+              <section className="rounded-2xl border border-amber-200 bg-amber-50/45 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black">차량 정보 수정</h3>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      구매·검사·보험·수리 정보를 모두 수정할 수 있습니다.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={editingVehicle ? 'outline' : 'default'}
+                    onClick={() => setEditingVehicle((value) => !value)}
+                  >
+                    {editingVehicle ? <X /> : <Car />}
+                    {editingVehicle ? '닫기' : '정보 수정'}
+                  </Button>
+                </div>
+                {editingVehicle && (
+                  <VehicleEditForm
+                    key={
+                      asset.vehicle.sourceRegistrationNo ??
+                      asset.vehicle.registrationNo
+                    }
+                    vehicle={asset.vehicle}
+                    setSaving={setSaving}
+                    saving={saving}
+                    setMessage={setMessage}
+                    onSaved={async (registrationNo) => {
+                      setEditingVehicle(false);
+                      await onVehicleSaved(registrationNo);
+                    }}
+                  />
+                )}
+              </section>
+            )}
             <section className="rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -1837,7 +1987,7 @@ function AssetDetail({
                 <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border">
                   <Spec
                     label="검사 유효기간"
-                    value={asset.vehicle.inspectionPeriod || '-'}
+                    value={`${formatDate(asset.vehicle.inspectionDate ?? null)} ~ ${formatDate(asset.vehicle.inspectionExpiry)}`}
                   />
                   <Spec
                     label="검사 만료일"
@@ -1965,6 +2115,199 @@ function AssetDetail({
   );
 }
 
+function VehicleEditForm({
+  vehicle,
+  saving,
+  setSaving,
+  onSaved,
+  setMessage,
+}: {
+  vehicle: VehicleAsset;
+  saving: boolean;
+  setSaving: (value: boolean) => void;
+  onSaved: (registrationNo: string) => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    const form = new FormData(event.currentTarget);
+    const edited = Object.fromEntries(form.entries());
+    try {
+      const response = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'vehicle',
+          sourceRegistrationNo:
+            vehicle.sourceRegistrationNo ?? vehicle.registrationNo,
+          vehicle: edited,
+        }),
+      });
+      const data = (await response.json()) as {
+        registrationNo?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.registrationNo) throw new Error(data.error);
+      setMessage(`${data.registrationNo} 차량 정보를 수정했습니다.`);
+      await onSaved(data.registrationNo);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : '차량 정보를 수정하지 못했습니다.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2"
+    >
+      <Field
+        label="차량번호 *"
+        name="registrationNo"
+        defaultValue={vehicle.registrationNo}
+        required
+      />
+      <Field label="사용자·기본 위치" name="user" defaultValue={vehicle.user} />
+      <Field
+        label="차량 종류 *"
+        name="vehicleType"
+        defaultValue={vehicle.vehicleType}
+        required
+      />
+      <Field
+        label="준공일"
+        name="completionDate"
+        defaultValue={vehicle.completionDate}
+      />
+      <Field label="연식" name="modelYear" defaultValue={vehicle.modelYear} />
+      <Field
+        label="변속기"
+        name="transmission"
+        defaultValue={vehicle.transmission}
+      />
+      <Field
+        label="최초 구매일"
+        name="useStartDate"
+        type="date"
+        defaultValue={vehicle.useStartDate ?? ''}
+      />
+      <Field
+        label="최초 차량 구매가격"
+        name="purchasePrice"
+        type="number"
+        min="0"
+        defaultValue={vehicle.purchasePrice ?? ''}
+        placeholder="원 단위"
+      />
+      <Field
+        label="구매·사용 시작 메모"
+        name="useStartText"
+        defaultValue={vehicle.useStartText}
+      />
+      <Field
+        label="검사일"
+        name="inspectionDate"
+        type="date"
+        defaultValue={
+          vehicle.inspectionDate ?? periodStart(vehicle.inspectionPeriod) ?? ''
+        }
+      />
+      <Field
+        label="검사 만료일"
+        name="inspectionExpiry"
+        type="date"
+        defaultValue={vehicle.inspectionExpiry ?? ''}
+      />
+      <Field
+        label="보험 가입 시작일"
+        name="insuranceStart"
+        type="date"
+        defaultValue={vehicle.insuranceStart ?? ''}
+      />
+      <Field
+        label="보험 가입 종료일"
+        name="insuranceEnd"
+        type="date"
+        defaultValue={vehicle.insuranceEnd ?? ''}
+      />
+      <Field label="보험사" name="insurer" defaultValue={vehicle.insurer} />
+      <Field
+        label="보험료"
+        name="insurancePremium"
+        type="number"
+        min="0"
+        defaultValue={vehicle.insurancePremium ?? ''}
+        placeholder="원 단위"
+      />
+      <Field
+        label="긴급출동 가입 상태"
+        name="emergencyCoverage"
+        defaultValue={vehicle.emergencyCoverage}
+      />
+      <Field
+        label="긴급출동 연락처"
+        name="emergencyPhone"
+        defaultValue={vehicle.emergencyPhone}
+      />
+      <Field
+        label="운전자 범위"
+        name="driverScope"
+        defaultValue={vehicle.driverScope}
+      />
+      <Field
+        label="차량가액"
+        name="vehicleValueManwon"
+        type="number"
+        min="0"
+        defaultValue={vehicle.vehicleValueManwon ?? ''}
+        placeholder="만원 단위"
+      />
+      <Field
+        label="장착품·부속품"
+        name="equipment"
+        defaultValue={vehicle.equipment}
+      />
+      <label className="form-label">
+        관리 상태
+        <NativeSelect
+          name="status"
+          defaultValue={vehicle.status}
+          className="mt-2 w-full"
+        >
+          <NativeSelectOption value="운영 중">운영 중</NativeSelectOption>
+          <NativeSelectOption value="처분·이전">처분·이전</NativeSelectOption>
+        </NativeSelect>
+      </label>
+      <Field
+        label="상태 설명"
+        name="statusLabel"
+        defaultValue={vehicle.statusLabel}
+        placeholder="예: 운영 중, 매각, 폐차"
+      />
+      <TextAreaField
+        label="관리 메모"
+        name="note"
+        defaultValue={vehicle.note}
+      />
+      <TextAreaField
+        label="자동차 수리 내역"
+        name="repairHistory"
+        defaultValue={vehicle.repairHistory}
+      />
+      <div className="sm:col-span-2">
+        <Button type="submit" className="w-full" disabled={saving}>
+          {saving ? '저장 중…' : '차량 정보 저장'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function Field({
   label,
   name,
@@ -1974,6 +2317,26 @@ function Field({
     <label className="form-label">
       {label}
       <Input name={name} className="mt-2 h-10" {...props} />
+    </label>
+  );
+}
+function TextAreaField({
+  label,
+  name,
+  defaultValue,
+}: {
+  label: string;
+  name: string;
+  defaultValue: string;
+}) {
+  return (
+    <label className="form-label sm:col-span-2">
+      {label}
+      <textarea
+        name={name}
+        defaultValue={defaultValue}
+        className="mt-2 min-h-24 w-full rounded-lg border bg-white p-2.5 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/20"
+      />
     </label>
   );
 }
@@ -2018,6 +2381,23 @@ function InspectionBadge({ state }: { state: string }) {
         : state === 'ok'
           ? ['status-ok', '검사 정상']
           : ['status-unknown', '미입력'];
+  return (
+    <span className={`status ${config[0]}`}>
+      <i />
+      {config[1]}
+    </span>
+  );
+}
+
+function InsuranceBadge({ state }: { state: string }) {
+  const config =
+    state === 'expired'
+      ? ['status-danger', '보험 기한 경과']
+      : state === 'soon'
+        ? ['status-warning', '보험 60일 내 만료']
+        : state === 'ok'
+          ? ['status-ok', '보험 정상']
+          : ['status-unknown', '보험 미입력'];
   return (
     <span className={`status ${config[0]}`}>
       <i />

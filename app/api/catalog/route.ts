@@ -37,6 +37,11 @@ async function ensureSchema() {
       note TEXT,
       created_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS vehicle_overrides (
+      source_registration_no TEXT PRIMARY KEY,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`),
     db.prepare(
       'CREATE INDEX IF NOT EXISTS idx_assets_category_id ON assets(category_id)',
     ),
@@ -71,21 +76,31 @@ export async function GET() {
   try {
     await ensureSchema();
     const db = env.DB;
-    const [categoryResult, assetResult, movementResult] = await db.batch([
-      db.prepare(
-        "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
-      ),
-      db.prepare(
-        'SELECT id, category_id AS categoryId, management_no AS managementNo, name, specification, purchase_date AS purchaseDate, purchase_price AS purchasePrice, current_location AS currentLocation, manager, status, note, created_at AS createdAt, updated_at AS updatedAt FROM assets ORDER BY created_at DESC',
-      ),
-      db.prepare(
-        'SELECT id, asset_ref AS assetRef, location, start_date AS startDate, end_date AS endDate, note, created_at AS createdAt FROM asset_movements ORDER BY COALESCE(start_date, created_at) DESC, id DESC',
-      ),
-    ]);
+    const [categoryResult, assetResult, movementResult, vehicleOverrideResult] =
+      await db.batch([
+        db.prepare(
+          "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
+        ),
+        db.prepare(
+          'SELECT id, category_id AS categoryId, management_no AS managementNo, name, specification, purchase_date AS purchaseDate, purchase_price AS purchasePrice, current_location AS currentLocation, manager, status, note, created_at AS createdAt, updated_at AS updatedAt FROM assets ORDER BY created_at DESC',
+        ),
+        db.prepare(
+          'SELECT id, asset_ref AS assetRef, location, start_date AS startDate, end_date AS endDate, note, created_at AS createdAt FROM asset_movements ORDER BY COALESCE(start_date, created_at) DESC, id DESC',
+        ),
+        db.prepare(
+          'SELECT source_registration_no AS sourceRegistrationNo, data_json AS dataJson, updated_at AS updatedAt FROM vehicle_overrides ORDER BY updated_at DESC',
+        ),
+      ]);
+    const vehicleOverrides = vehicleOverrideResult.results.map((row) => ({
+      sourceRegistrationNo: String(row.sourceRegistrationNo),
+      data: JSON.parse(String(row.dataJson)),
+      updatedAt: String(row.updatedAt),
+    }));
     return Response.json({
       categories: categoryResult.results,
       assets: assetResult.results,
       movements: movementResult.results,
+      vehicleOverrides,
     });
   } catch (error) {
     return Response.json(
@@ -104,6 +119,47 @@ function clean(value: unknown, max = 160) {
   return String(value ?? '')
     .trim()
     .slice(0, max);
+}
+
+function numberOrNull(value: unknown) {
+  if (value === '' || value === null || value === undefined) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+function cleanVehicle(value: unknown) {
+  const vehicle = (value && typeof value === 'object' ? value : {}) as Record<
+    string,
+    unknown
+  >;
+  const status =
+    clean(vehicle.status, 30) === '처분·이전' ? '처분·이전' : '운영 중';
+  return {
+    registrationNo: clean(vehicle.registrationNo, 20),
+    user: clean(vehicle.user, 120),
+    completionDate: clean(vehicle.completionDate, 40),
+    vehicleType: clean(vehicle.vehicleType, 200),
+    inspectionDate: clean(vehicle.inspectionDate, 20) || null,
+    inspectionExpiry: clean(vehicle.inspectionExpiry, 20) || null,
+    useStartDate: clean(vehicle.useStartDate, 20) || null,
+    useStartText: clean(vehicle.useStartText, 240),
+    purchasePrice: numberOrNull(vehicle.purchasePrice),
+    insuranceStart: clean(vehicle.insuranceStart, 20) || null,
+    insuranceEnd: clean(vehicle.insuranceEnd, 20) || null,
+    insurer: clean(vehicle.insurer, 80),
+    emergencyCoverage: clean(vehicle.emergencyCoverage, 40),
+    emergencyPhone: clean(vehicle.emergencyPhone, 40),
+    driverScope: clean(vehicle.driverScope, 160),
+    transmission: clean(vehicle.transmission, 40),
+    vehicleValueManwon: numberOrNull(vehicle.vehicleValueManwon),
+    insurancePremium: numberOrNull(vehicle.insurancePremium),
+    note: clean(vehicle.note, 4000),
+    repairHistory: clean(vehicle.repairHistory, 6000),
+    modelYear: clean(vehicle.modelYear, 10),
+    equipment: clean(vehicle.equipment, 500),
+    status,
+    statusLabel: clean(vehicle.statusLabel, 80) || status,
+  };
 }
 
 export async function POST(request: Request) {
@@ -192,6 +248,37 @@ export async function POST(request: Request) {
           .bind(location, now, assetRef),
       ]);
       return Response.json({ ok: true });
+    }
+
+    if (action === 'vehicle') {
+      const sourceRegistrationNo = clean(body.sourceRegistrationNo, 20);
+      const vehicle = cleanVehicle(body.vehicle);
+      if (
+        !sourceRegistrationNo ||
+        !vehicle.registrationNo ||
+        !vehicle.vehicleType
+      ) {
+        return Response.json(
+          { error: '차량번호와 차량 종류는 필수입니다.' },
+          { status: 400 },
+        );
+      }
+      await db.batch([
+        db
+          .prepare(`INSERT INTO vehicle_overrides (source_registration_no, data_json, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(source_registration_no) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
+          .bind(sourceRegistrationNo, JSON.stringify(vehicle), now),
+        db
+          .prepare(
+            'UPDATE asset_movements SET asset_ref = ? WHERE asset_ref = ?',
+          )
+          .bind(vehicle.registrationNo, sourceRegistrationNo),
+      ]);
+      return Response.json({
+        ok: true,
+        registrationNo: vehicle.registrationNo,
+      });
     }
 
     return Response.json(

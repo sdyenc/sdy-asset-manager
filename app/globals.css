@@ -125,6 +125,9 @@ body {
   .summary-orange::before {
     @apply bg-amber-500;
   }
+  .summary-red::before {
+    @apply bg-red-500;
+  }
   .summary-violet::before {
     @apply bg-violet-500;
   }
@@ -142,6 +145,9 @@ body {
   }
   .tone-orange {
     @apply bg-amber-100 text-amber-700;
+  }
+  .tone-red {
+    @apply bg-red-100 text-red-700;
   }
   .tone-violet {
     @apply bg-violet-100 text-violet-700;

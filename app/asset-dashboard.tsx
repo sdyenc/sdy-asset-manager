@@ -421,7 +421,7 @@ export default function AssetDashboard({
         onAdd={() => setCategoryDialog(true)}
       />
       <section className="lg:pl-[246px]">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 shadow-[0_6px_24px_rgba(22,49,44,.035)] backdrop-blur-xl sm:px-8">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 shadow-[0_6px_24px_rgba(31,91,190,.06)] backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -795,7 +795,7 @@ function PcView({
           tone="orange"
         />
       </section>
-      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
         <div className="border-b px-5 py-4 sm:px-6">
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div>
@@ -1123,7 +1123,7 @@ function VehicleView({
           </div>
         </article>
       </section>
-      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
         <div className="border-b px-5 py-4 sm:px-6">
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div>
@@ -1490,7 +1490,7 @@ function CategoryView({
           </div>
         </article>
       </section>
-      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
+      <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
         <div className="flex flex-col justify-between gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:px-6">
           <div>
             <h2 className="text-[15px] font-black">

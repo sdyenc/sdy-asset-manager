@@ -252,6 +252,8 @@ export async function POST(request: Request) {
 
     if (action === 'vehicle') {
       const sourceRegistrationNo = clean(body.sourceRegistrationNo, 20);
+      const previousRegistrationNo =
+        clean(body.previousRegistrationNo, 20) || sourceRegistrationNo;
       const vehicle = cleanVehicle(body.vehicle);
       if (
         !sourceRegistrationNo ||
@@ -271,9 +273,13 @@ export async function POST(request: Request) {
           .bind(sourceRegistrationNo, JSON.stringify(vehicle), now),
         db
           .prepare(
-            'UPDATE asset_movements SET asset_ref = ? WHERE asset_ref = ?',
+            'UPDATE asset_movements SET asset_ref = ? WHERE asset_ref = ? OR asset_ref = ?',
           )
-          .bind(vehicle.registrationNo, sourceRegistrationNo),
+          .bind(
+            vehicle.registrationNo,
+            sourceRegistrationNo,
+            previousRegistrationNo,
+          ),
       ]);
       return Response.json({
         ok: true,

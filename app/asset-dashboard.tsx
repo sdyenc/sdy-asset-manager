@@ -2141,6 +2141,7 @@ function VehicleEditForm({
           action: 'vehicle',
           sourceRegistrationNo:
             vehicle.sourceRegistrationNo ?? vehicle.registrationNo,
+          previousRegistrationNo: vehicle.registrationNo,
           vehicle: edited,
         }),
       });

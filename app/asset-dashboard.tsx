@@ -1202,7 +1202,7 @@ function VehicleView({
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
-            <span className="mr-1 text-[11px] font-black tracking-[.08em] text-muted-foreground">
+            <span className="mr-1 text-[10px] font-black tracking-[.08em] text-muted-foreground">
               빠른 식별
             </span>
             <button
@@ -1251,7 +1251,7 @@ function VehicleView({
                 }
               </b>
             </button>
-            <span className="ml-1 border-l pl-3 text-[11px] font-black tracking-[.08em] text-muted-foreground">
+            <span className="ml-1 border-l pl-3 text-[10px] font-black tracking-[.08em] text-muted-foreground">
               보험
             </span>
             <button

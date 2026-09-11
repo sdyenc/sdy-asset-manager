@@ -226,7 +226,7 @@ textarea {
     box-shadow: inset 4px 0 0 #94a3b8;
   }
   .vehicle-alert-filter {
-    @apply inline-flex h-9 items-center gap-1.5 rounded-lg border bg-white px-3 text-xs font-extrabold transition hover:-translate-y-px hover:shadow-sm;
+    @apply inline-flex h-8 items-center gap-1.5 rounded-lg border bg-white px-2.5 text-[11px] font-extrabold transition hover:-translate-y-px hover:shadow-sm;
   }
   .vehicle-alert-filter-active {
     @apply border-primary bg-primary text-primary-foreground;

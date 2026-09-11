@@ -420,8 +420,8 @@ export default function AssetDashboard({
         onSelect={selectCategory}
         onAdd={() => setCategoryDialog(true)}
       />
-      <section className="lg:pl-[246px]">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 shadow-[0_6px_24px_rgba(31,91,190,.06)] backdrop-blur-xl sm:px-8">
+      <section className="lg:pl-[276px]">
+        <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b bg-background/90 px-4 shadow-[0_6px_24px_rgba(31,91,190,.06)] backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -433,7 +433,7 @@ export default function AssetDashboard({
               <Menu />
             </Button>
             <span
-              className={`hidden size-9 place-items-center rounded-xl border shadow-sm sm:grid ${category.kind === 'vehicle' ? 'border-amber-200 bg-amber-50 text-amber-700' : category.kind === 'container' ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
+              className={`hidden size-10 place-items-center rounded-xl border shadow-sm sm:grid ${category.kind === 'vehicle' ? 'border-amber-200 bg-amber-50 text-amber-700' : category.kind === 'container' ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
             >
               {category.kind === 'vehicle' ? (
                 <Car className="size-[18px]" />
@@ -446,10 +446,10 @@ export default function AssetDashboard({
               )}
             </span>
             <div>
-              <p className="hidden text-[10px] font-black tracking-[.12em] text-muted-foreground sm:block">
+              <p className="hidden text-[11px] font-black tracking-[.12em] text-muted-foreground sm:block">
                 ASSET CATEGORY
               </p>
-              <h1 className="text-lg font-black tracking-[-.035em] sm:text-xl">
+              <h1 className="text-xl font-black tracking-[-.035em] sm:text-2xl">
                 {category.name} 관리
               </h1>
             </div>
@@ -551,15 +551,17 @@ function CategorySidebar({
         onClick={onClose}
       />
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[246px] flex-col border-r bg-sidebar transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[276px] flex-col border-r bg-sidebar transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="flex h-[72px] items-center gap-3 border-b px-5">
-          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <HardDrive className="size-[18px]" />
+        <div className="flex h-20 items-center gap-3.5 border-b px-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <HardDrive className="size-5" />
           </span>
           <div>
-            <p className="text-[15px] font-black tracking-tight">SDY 자산관리</p>
-            <p className="text-[9px] font-bold tracking-[.14em] text-muted-foreground">
+            <p className="text-[22px] font-black leading-tight tracking-[-.04em]">
+              SDY 자산관리
+            </p>
+            <p className="mt-0.5 text-[10px] font-bold tracking-[.16em] text-muted-foreground">
               ASSET CONTROL
             </p>
           </div>
@@ -577,7 +579,7 @@ function CategorySidebar({
           aria-label="자산 카테고리"
         >
           <div className="mb-3 flex items-center justify-between px-3">
-            <p className="text-[10px] font-extrabold tracking-[.12em] text-muted-foreground">
+            <p className="text-[11px] font-extrabold tracking-[.12em] text-muted-foreground">
               자산 카테고리
             </p>
             <button
@@ -623,14 +625,14 @@ function CategorySidebar({
           })}
           <button
             onClick={onAdd}
-            className="mt-3 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-xs font-bold text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+            className="mt-3 flex h-11 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-[13px] font-bold text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
           >
             <Plus className="size-4" />새 카테고리 만들기
           </button>
         </nav>
         <div className="m-3 rounded-2xl border bg-white/70 p-4">
-          <p className="text-xs font-extrabold">카테고리별 독립 관리</p>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-[13px] font-extrabold">카테고리별 독립 관리</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
             각 카테고리는 별도의 현황과 자산 목록을 가집니다.
           </p>
         </div>
@@ -752,7 +754,7 @@ function PcView({
     <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
       <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-extrabold text-primary">PC 전용 관리</p>
+          <p className="text-base font-extrabold text-primary">PC 전용 관리</p>
           <p className="mt-1 text-sm text-muted-foreground">
             PC와 노트북 408개를 다른 자산과 분리해 관리합니다.
           </p>
@@ -799,8 +801,8 @@ function PcView({
         <div className="border-b px-5 py-4 sm:px-6">
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div>
-              <h2 className="text-[15px] font-black">PC 자산 목록</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <h2 className="text-base font-black">PC 자산 목록</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 관리번호를 누르면 이동 위치와 날짜를 추가할 수 있습니다.
               </p>
             </div>
@@ -846,7 +848,7 @@ function PcView({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+            <thead className="bg-muted/55 text-xs font-bold text-muted-foreground">
               <tr>
                 <th className="px-6 py-3">관리번호 / 구분</th>
                 <th className="px-3 py-3">현재 위치</th>
@@ -878,7 +880,7 @@ function PcView({
                           <p className="font-extrabold text-primary hover:underline">
                             {asset.id}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {asset.type}
                           </p>
                         </div>
@@ -892,13 +894,13 @@ function PcView({
                     </td>
                     <td className="px-3 py-3.5">
                       <p className="font-semibold">{asset.user}</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {asset.title}
                       </p>
                     </td>
                     <td className="max-w-[230px] px-3 py-3.5">
                       <p className="truncate font-semibold">{asset.cpu}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">
+                      <p className="truncate text-xs text-muted-foreground">
                         RAM {asset.ram} · SSD {asset.ssd}
                       </p>
                     </td>
@@ -907,7 +909,7 @@ function PcView({
                     </td>
                     <td className="px-6 py-3.5">
                       <Status location={location} />
-                      <p className="mt-1 text-[10px] text-muted-foreground">
+                      <p className="mt-1 text-[11px] text-muted-foreground">
                         {asset.history.length +
                           movements.filter((m) => m.assetRef === asset.id)
                             .length}
@@ -1067,7 +1069,9 @@ function VehicleView({
     <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
       <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-extrabold text-primary">차량 전용 관리</p>
+          <p className="text-base font-extrabold text-primary">
+            차량 전용 관리
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
             차량 원장의 사용자·현장, 검사, 보험, 수리 정보를 별도 카테고리에서
             관리합니다.
@@ -1111,13 +1115,13 @@ function VehicleView({
             <ShieldCheck />
           </span>
           <div>
-            <p className="text-xs font-bold text-muted-foreground">
+            <p className="text-[13px] font-bold text-muted-foreground">
               연 보험료 합계
             </p>
-            <p className="mt-2 text-xl font-black tracking-[-.04em]">
+            <p className="mt-2 text-2xl font-black tracking-[-.04em]">
               {formatWon(premiumTotal)}
             </p>
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               운영 차량 입력액 기준
             </p>
           </div>
@@ -1127,8 +1131,8 @@ function VehicleView({
         <div className="border-b px-5 py-4 sm:px-6">
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div>
-              <h2 className="text-[15px] font-black">차량 목록</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <h2 className="text-base font-black">차량 목록</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 차량번호를 누르면 보험·검사·수리 정보와 이동 이력을 볼 수
                 있습니다.
               </p>
@@ -1204,7 +1208,7 @@ function VehicleView({
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
-            <span className="mr-1 text-[10px] font-black tracking-[.08em] text-muted-foreground">
+            <span className="mr-1 text-[11px] font-black tracking-[.08em] text-muted-foreground">
               빠른 식별
             </span>
             <button
@@ -1253,7 +1257,7 @@ function VehicleView({
                 }
               </b>
             </button>
-            <span className="ml-1 border-l pl-3 text-[10px] font-black tracking-[.08em] text-muted-foreground">
+            <span className="ml-1 border-l pl-3 text-[11px] font-black tracking-[.08em] text-muted-foreground">
               보험
             </span>
             <button
@@ -1301,7 +1305,7 @@ function VehicleView({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] text-left text-sm">
-            <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+            <thead className="bg-muted/55 text-xs font-bold text-muted-foreground">
               <tr>
                 <th className="px-6 py-3">차량번호 / 상태</th>
                 <th className="px-3 py-3">사용자·현장</th>
@@ -1334,7 +1338,7 @@ function VehicleView({
                           <p className="font-extrabold text-primary hover:underline">
                             {asset.registrationNo}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {asset.statusLabel}
                           </p>
                         </div>
@@ -1352,7 +1356,7 @@ function VehicleView({
                       <p className="truncate font-semibold">
                         {asset.vehicleType}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {[
                           asset.modelYear && `${asset.modelYear}년식`,
                           asset.transmission,
@@ -1371,7 +1375,7 @@ function VehicleView({
                       <p className="truncate font-semibold">
                         {asset.insurer || '-'}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[11px] text-muted-foreground">
                         {formatDate(asset.insuranceStart)} ~{' '}
                         {formatDate(asset.insuranceEnd)}
                       </p>
@@ -1384,7 +1388,7 @@ function VehicleView({
                     </td>
                     <td className="px-6 py-3.5">
                       <VehicleStatusBadge asset={asset} />
-                      <p className="mt-1 text-[10px] text-muted-foreground">
+                      <p className="mt-1 text-[11px] text-muted-foreground">
                         추가 {moveCount}건
                       </p>
                     </td>
@@ -1444,7 +1448,7 @@ function CategoryView({
   return (
     <div className="mx-auto max-w-[1460px] p-4 sm:p-8">
       <div className="mb-6">
-        <p className="text-sm font-extrabold text-primary">
+        <p className="text-base font-extrabold text-primary">
           {category.name} 전용 관리
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -1478,13 +1482,13 @@ function CategoryView({
             <HardDrive />
           </span>
           <div>
-            <p className="text-xs font-bold text-muted-foreground">
+            <p className="text-[13px] font-bold text-muted-foreground">
               총 구매 금액
             </p>
-            <p className="mt-2 text-xl font-black tracking-[-.04em]">
+            <p className="mt-2 text-2xl font-black tracking-[-.04em]">
               {formatWon(totalPrice)}
             </p>
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               구매금액 입력 기준
             </p>
           </div>
@@ -1493,10 +1497,8 @@ function CategoryView({
       <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
         <div className="flex flex-col justify-between gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:px-6">
           <div>
-            <h2 className="text-[15px] font-black">
-              {category.name} 자산 목록
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <h2 className="text-base font-black">{category.name} 자산 목록</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
               관리번호를 누르면 세부내역과 이동 이력을 관리할 수 있습니다.
             </p>
           </div>
@@ -1519,7 +1521,7 @@ function CategoryView({
         {filtered.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] text-left text-sm">
-              <thead className="bg-muted/55 text-[11px] font-bold text-muted-foreground">
+              <thead className="bg-muted/55 text-xs font-bold text-muted-foreground">
                 <tr>
                   <th className="px-6 py-3">관리번호 / 자산명</th>
                   <th className="px-3 py-3">현재 위치</th>
@@ -1540,7 +1542,7 @@ function CategoryView({
                       <p className="font-extrabold text-primary hover:underline">
                         {asset.managementNo}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {asset.name}
                       </p>
                     </td>
@@ -1874,7 +1876,7 @@ function AssetDetail({
                   )}
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold text-muted-foreground">
+                  <p className="text-xs font-bold text-muted-foreground">
                     현재 위치
                   </p>
                   <p className="mt-1 text-base font-black">
@@ -1891,7 +1893,7 @@ function AssetDetail({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-black">차량 정보 수정</h3>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       구매·검사·보험·수리 정보를 모두 수정할 수 있습니다.
                     </p>
                   </div>
@@ -1926,7 +1928,7 @@ function AssetDetail({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-black">다른 위치로 이동</h3>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     새 위치와 날짜를 이동 이력에 추가합니다.
                   </p>
                 </div>
@@ -2053,7 +2055,7 @@ function AssetDetail({
             <section>
               <div className="flex items-center justify-between">
                 <h3 className="section-label">전체 이동 이력</h3>
-                <span className="text-[10px] font-bold text-muted-foreground">
+                <span className="text-[11px] font-bold text-muted-foreground">
                   총 {asset.history.length}건
                 </span>
               </div>
@@ -2083,18 +2085,18 @@ function AssetDetail({
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-[11px] text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           시작 {formatDate(item.startDate)} · 종료{' '}
                           {formatDate(item.endDate)}
                         </p>
                         {item.manager && (
-                          <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                             <UserRound className="size-3" />
                             {item.manager}
                           </p>
                         )}
                         {item.note && (
-                          <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">
+                          <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
                             {item.note}
                           </p>
                         )}
@@ -2362,12 +2364,12 @@ function Summary({
         <Icon />
       </span>
       <div>
-        <p className="text-xs font-bold text-muted-foreground">{label}</p>
-        <p className="mt-2 text-[28px] font-black tracking-[-.05em]">
+        <p className="text-[13px] font-bold text-muted-foreground">{label}</p>
+        <p className="mt-2 text-[30px] font-black tracking-[-.05em]">
           {value}
-          <span className="ml-1 text-xs font-bold">{unit}</span>
+          <span className="ml-1 text-[13px] font-bold">{unit}</span>
         </p>
-        <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{note}</p>
       </div>
     </article>
   );
@@ -2437,8 +2439,8 @@ function Status({ location, label }: { location: string; label?: string }) {
 function Spec({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-card p-3">
-      <p className="text-[10px] font-bold text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate text-xs font-extrabold" title={value}>
+      <p className="text-[11px] font-bold text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-[13px] font-extrabold" title={value}>
         {value || '-'}
       </p>
     </div>

@@ -630,12 +630,6 @@ function CategorySidebar({
             <Plus className="size-4" />새 카테고리 만들기
           </button>
         </nav>
-        <div className="m-3 rounded-2xl border bg-white/70 p-4">
-          <p className="text-[13px] font-extrabold">카테고리별 독립 관리</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            각 카테고리는 별도의 현황과 자산 목록을 가집니다.
-          </p>
-        </div>
       </aside>
     </>
   );

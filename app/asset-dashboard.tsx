@@ -558,7 +558,7 @@ function CategorySidebar({
             <HardDrive className="size-[18px]" />
           </span>
           <div>
-            <p className="text-[15px] font-black tracking-tight">자산플로우</p>
+            <p className="text-[15px] font-black tracking-tight">SDY 자산관리</p>
             <p className="text-[9px] font-bold tracking-[.14em] text-muted-foreground">
               ASSET CONTROL
             </p>

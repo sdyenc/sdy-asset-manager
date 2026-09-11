@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   Boxes,
   Box,
   Building2,
@@ -11,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  CheckCircle2,
   Container,
   Download,
   HardDrive,
@@ -22,6 +24,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Clock3,
   Truck,
   UserRound,
   X,
@@ -384,7 +387,7 @@ export default function AssetDashboard({
         onAdd={() => setCategoryDialog(true)}
       />
       <section className="lg:pl-[246px]">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 backdrop-blur-xl sm:px-8">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-background/90 px-4 shadow-[0_6px_24px_rgba(22,49,44,.035)] backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -395,9 +398,22 @@ export default function AssetDashboard({
             >
               <Menu />
             </Button>
+            <span
+              className={`hidden size-9 place-items-center rounded-xl border shadow-sm sm:grid ${category.kind === 'vehicle' ? 'border-amber-200 bg-amber-50 text-amber-700' : category.kind === 'container' ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
+            >
+              {category.kind === 'vehicle' ? (
+                <Car className="size-[18px]" />
+              ) : category.kind === 'container' ? (
+                <Container className="size-[18px]" />
+              ) : category.kind === 'pc' ? (
+                <Monitor className="size-[18px]" />
+              ) : (
+                <Boxes className="size-[18px]" />
+              )}
+            </span>
             <div>
-              <p className="hidden text-[11px] font-bold text-muted-foreground sm:block">
-                자산 카테고리 · {category.name}
+              <p className="hidden text-[10px] font-black tracking-[.12em] text-muted-foreground sm:block">
+                ASSET CATEGORY
               </p>
               <h1 className="text-lg font-black tracking-[-.035em] sm:text-xl">
                 {category.name} 관리
@@ -557,9 +573,13 @@ function CategorySidebar({
                 onClick={() => onSelect(category.id)}
                 className={`nav-item w-full ${active === category.id ? 'nav-item-active' : ''}`}
               >
-                <Icon />
+                <span
+                  className={`nav-icon ${category.kind === 'vehicle' ? 'text-amber-700' : category.kind === 'container' ? 'text-sky-700' : category.kind === 'pc' ? 'text-emerald-700' : 'text-violet-700'}`}
+                >
+                  <Icon />
+                </span>
                 {category.name}
-                <span className="ml-auto text-[11px]">{count}</span>
+                <span className="nav-count ml-auto">{count}</span>
               </button>
             );
           })}
@@ -1009,6 +1029,7 @@ function VehicleView({
           value={String(current.length)}
           note={`처분·이전 이력 ${archived.length}대 별도 보관`}
           tone="green"
+          unit="대"
         />
         <Summary
           icon={CalendarClock}
@@ -1016,8 +1037,9 @@ function VehicleView({
           value={String(expired + dueSoon)}
           note={`기한 경과 ${expired} · 60일 내 ${dueSoon}`}
           tone="orange"
+          unit="대"
         />
-        <article className="summary-card">
+        <article className="summary-card summary-blue">
           <span className="summary-icon tone-blue">
             <ShieldCheck />
           </span>
@@ -1042,6 +1064,7 @@ function VehicleView({
           )}
           note="사용자·현장 또는 추가 이동 위치"
           tone="violet"
+          unit="대"
         />
       </section>
       <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(22,49,44,.04)]">
@@ -1103,6 +1126,71 @@ function VehicleView({
               </NativeSelect>
             </div>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
+            <span className="mr-1 text-[10px] font-black tracking-[.08em] text-muted-foreground">
+              빠른 식별
+            </span>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-red-700 ${inspectionFilter === 'expired' ? 'vehicle-alert-filter-active' : 'border-red-200 bg-red-50'}`}
+              onClick={() => {
+                setInspectionFilter(
+                  inspectionFilter === 'expired' ? 'all' : 'expired',
+                );
+                setStatusFilter('current');
+                reset();
+              }}
+            >
+              <CircleAlert className="size-3.5" />
+              기한 경과 <b>{expired}</b>
+            </button>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-amber-800 ${inspectionFilter === 'soon' ? 'vehicle-alert-filter-active' : 'border-amber-200 bg-amber-50'}`}
+              onClick={() => {
+                setInspectionFilter(
+                  inspectionFilter === 'soon' ? 'all' : 'soon',
+                );
+                setStatusFilter('current');
+                reset();
+              }}
+            >
+              <Clock3 className="size-3.5" />
+              60일 내 만료 <b>{dueSoon}</b>
+            </button>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-emerald-700 ${inspectionFilter === 'ok' ? 'vehicle-alert-filter-active' : 'border-emerald-200 bg-emerald-50'}`}
+              onClick={() => {
+                setInspectionFilter(inspectionFilter === 'ok' ? 'all' : 'ok');
+                setStatusFilter('current');
+                reset();
+              }}
+            >
+              <CheckCircle2 className="size-3.5" />
+              검사 정상{' '}
+              <b>
+                {
+                  current.filter((asset) => inspectionState(asset) === 'ok')
+                    .length
+                }
+              </b>
+            </button>
+            <button
+              type="button"
+              className={`vehicle-alert-filter text-slate-600 ${statusFilter === 'archived' ? 'vehicle-alert-filter-active' : 'border-slate-200 bg-slate-50'}`}
+              onClick={() => {
+                setStatusFilter(
+                  statusFilter === 'archived' ? 'current' : 'archived',
+                );
+                setInspectionFilter('all');
+                reset();
+              }}
+            >
+              <Archive className="size-3.5" />
+              처분·이전 <b>{archived.length}</b>
+            </button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] text-left text-sm">
@@ -1126,7 +1214,7 @@ function VehicleView({
                 return (
                   <tr
                     key={asset.registrationNo}
-                    className="cursor-pointer border-t transition hover:bg-muted/35"
+                    className={`cursor-pointer border-t transition hover:bg-muted/45 ${asset.status !== '운영 중' ? 'vehicle-row-archived' : inspection === 'expired' ? 'vehicle-row-expired' : inspection === 'soon' ? 'vehicle-row-soon' : ''}`}
                     onClick={() => onSelect(asset.registrationNo)}
                   >
                     <td className="px-6 py-3.5">
@@ -1166,20 +1254,10 @@ function VehicleView({
                       </p>
                     </td>
                     <td className="px-3 py-3.5">
-                      <p
-                        className={`text-xs font-bold ${inspection === 'expired' ? 'text-red-700' : inspection === 'soon' ? 'text-amber-700' : ''}`}
-                      >
+                      <p className="mb-1.5 text-xs font-bold">
                         {formatDate(asset.inspectionExpiry)}
                       </p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        {inspection === 'expired'
-                          ? '기한 경과'
-                          : inspection === 'soon'
-                            ? '60일 내 만료'
-                            : inspection === 'ok'
-                              ? '정상'
-                              : '미입력'}
-                      </p>
+                      <InspectionBadge state={inspection} />
                     </td>
                     <td className="max-w-[185px] px-3 py-3.5">
                       <p className="truncate font-semibold">
@@ -1194,10 +1272,7 @@ function VehicleView({
                       {formatWon(asset.insurancePremium)}
                     </td>
                     <td className="px-6 py-3.5">
-                      <Status
-                        location={currentLocation(asset)}
-                        label={asset.statusLabel}
-                      />
+                      <VehicleStatusBadge asset={asset} />
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         추가 {moveCount}건
                       </p>
@@ -1671,10 +1746,18 @@ function AssetDetail({
         </SheetHeader>
         {asset && (
           <div className="space-y-6 px-6 pb-8">
-            <div className="rounded-2xl bg-emerald-50 p-4">
+            <div
+              className={`rounded-2xl border p-4 ${asset.categoryId === 'vehicle' ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}
+            >
               <div className="flex items-start gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-                  <MapPin className="size-5" />
+                <span
+                  className={`grid size-10 place-items-center rounded-xl ${asset.categoryId === 'vehicle' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}
+                >
+                  {asset.categoryId === 'vehicle' ? (
+                    <Car className="size-5" />
+                  ) : (
+                    <MapPin className="size-5" />
+                  )}
                 </span>
                 <div>
                   <p className="text-[11px] font-bold text-muted-foreground">
@@ -1900,15 +1983,17 @@ function Summary({
   value,
   note,
   tone,
+  unit = '개',
 }: {
   icon: typeof Box;
   label: string;
   value: string;
   note: string;
   tone: string;
+  unit?: string;
 }) {
   return (
-    <article className="summary-card">
+    <article className={`summary-card summary-${tone}`}>
       <span className={`summary-icon tone-${tone}`}>
         <Icon />
       </span>
@@ -1916,13 +2001,42 @@ function Summary({
         <p className="text-xs font-bold text-muted-foreground">{label}</p>
         <p className="mt-2 text-[28px] font-black tracking-[-.05em]">
           {value}
-          <span className="ml-1 text-xs font-bold">개</span>
+          <span className="ml-1 text-xs font-bold">{unit}</span>
         </p>
         <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
       </div>
     </article>
   );
 }
+
+function InspectionBadge({ state }: { state: string }) {
+  const config =
+    state === 'expired'
+      ? ['status-danger', '기한 경과']
+      : state === 'soon'
+        ? ['status-warning', '60일 내 만료']
+        : state === 'ok'
+          ? ['status-ok', '검사 정상']
+          : ['status-unknown', '미입력'];
+  return (
+    <span className={`status ${config[0]}`}>
+      <i />
+      {config[1]}
+    </span>
+  );
+}
+
+function VehicleStatusBadge({ asset }: { asset: VehicleAsset }) {
+  return (
+    <span
+      className={`status ${asset.status === '운영 중' ? 'status-active' : 'status-archived'}`}
+    >
+      <i />
+      {asset.statusLabel}
+    </span>
+  );
+}
+
 function Status({ location, label }: { location: string; label?: string }) {
   const kind = placeKind(location);
   return (

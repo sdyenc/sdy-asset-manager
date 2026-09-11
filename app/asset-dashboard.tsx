@@ -1203,7 +1203,7 @@ function VehicleView({
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
             <span className="mr-1 text-[10px] font-black tracking-[.08em] text-muted-foreground">
-              빠른 식별
+              검사
             </span>
             <button
               type="button"
@@ -1217,7 +1217,7 @@ function VehicleView({
               }}
             >
               <CircleAlert className="size-3.5" />
-              기한 경과 <b>{expired}</b>
+              검사 기한 경과 <b>{expired}</b>
             </button>
             <button
               type="button"
@@ -1231,7 +1231,7 @@ function VehicleView({
               }}
             >
               <Clock3 className="size-3.5" />
-              60일 내 만료 <b>{dueSoon}</b>
+              검사 60일 내 만료 <b>{dueSoon}</b>
             </button>
             <button
               type="button"

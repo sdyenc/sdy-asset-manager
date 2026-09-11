@@ -449,7 +449,7 @@ export default function AssetDashboard({
               <p className="hidden text-[11px] font-black tracking-[.12em] text-muted-foreground sm:block">
                 ASSET CATEGORY
               </p>
-              <h1 className="text-xl font-black tracking-[-.035em] sm:text-2xl">
+              <h1 className="text-lg font-black tracking-[-.035em] sm:text-[22px]">
                 {category.name} 관리
               </h1>
             </div>
@@ -558,7 +558,7 @@ function CategorySidebar({
             <HardDrive className="size-5" />
           </span>
           <div>
-            <p className="text-[22px] font-black leading-tight tracking-[-.04em]">
+            <p className="text-xl font-black leading-tight tracking-[-.04em]">
               SDY 자산관리
             </p>
             <p className="mt-0.5 text-[10px] font-bold tracking-[.16em] text-muted-foreground">

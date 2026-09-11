@@ -15,6 +15,13 @@
       "when": 1789090144550,
       "tag": "0001_bumpy_thena",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789107000000,
+      "tag": "0002_replace_vehicle_catalog",
+      "breakpoints": true
     }
   ]
 }

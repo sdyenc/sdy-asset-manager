@@ -239,6 +239,15 @@ export default function AssetDashboard({
 
   useEffect(() => {
     void loadCatalog();
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadCatalog();
+    };
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+    };
   }, []);
 
   const vehicles = useMemo(

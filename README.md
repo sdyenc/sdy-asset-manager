@@ -25,11 +25,18 @@ Node.js 22 이상에서 `npm ci`, `npm run dev`를 실행합니다.
 
 ## Cloudflare 공유 배포
 
-- `wrangler login`으로 배포 계정을 연결합니다.
-- 전용 D1 데이터베이스를 만들고 빌드 환경 변수 `SDY_D1_DATABASE_ID`에 해당 ID를 설정합니다. 기본값인 로컬 DB ID로 배포하지 마세요.
-- `npm run build`로 빌드합니다. 배포 설정은 `dist/server/wrangler.json`에 생성됩니다.
-- Worker `sdy-asset-manager`의 `ASSET_SHARED_PASSWORD`를 `wrangler secret put`으로 설정합니다. 실제 비밀번호는 소스나 GitHub에 저장하지 않습니다.
-- `wrangler deploy --config dist/server/wrangler.json`로 배포합니다.
+GitHub 저장소 `sdyenc/sdy-asset-manager`의 `Deploy asset manager` Actions가 `master`의 변경사항을 빌드하고 Cloudflare Workers에 배포합니다. 전용 D1 데이터베이스에 모든 컴퓨터의 수정 내용을 함께 저장합니다.
+
+처음 연결할 때 GitHub 저장소의 Actions 설정에 다음 값을 등록합니다.
+
+- Variables: `CLOUDFLARE_ACCOUNT_ID`, `SDY_D1_DATABASE_ID`
+- Secrets: `CLOUDFLARE_API_TOKEN`, `ASSET_SHARED_PASSWORD`
+
+Cloudflare API 토큰에는 대상 계정의 Workers Scripts 편집과 D1 편집 권한을 부여합니다. 비밀번호와 토큰은 소스에 넣지 않습니다. 계정·DB 변수가 준비되기 전에는 배포 작업이 실행되지 않습니다.
+
+자동 배포는 의존성 설치, 빌드, 로그인 비밀번호 적용과 실제 접속 확인을 순서대로 수행합니다. 보호되지 않은 접속이 401로 차단되고 로그인한 화면 및 공용 DB API가 정상 응답해야 완료됩니다. 접속 주소는 성공한 Actions 실행의 Summary에 표시됩니다.
+
+로컬에서 같은 배포를 수행하려면 필요한 환경 변수를 설정하고 `npm run build`, `node scripts/deploy-cloudflare.mjs`를 실행합니다. `--check`는 배포 설정만 확인하고 원격 상태를 바꾸지 않습니다.
 
 접속 아이디는 `sdy`이며 공용 비밀번호로 로그인합니다. HTML, API 및 정적 파일 모두 로그인으로 보호되며 비밀번호 미설정 시 접근을 차단합니다. HTTPS 주소를 사용하세요.
 
@@ -37,4 +44,4 @@ Node.js 22 이상에서 `npm ci`, `npm run dev`를 실행합니다.
 
 기존 `.openai/hosting.json`의 Sites 프로젝트는 현재 연결 계정에서 조회되지 않습니다. Cloudflare 직접 배포는 별도의 D1 DB를 사용하며, 예전 호스팅 DB와 로컬 DB의 추가 기록은 자동 이전되지 않습니다.
 
-현재 GitHub에는 소스가 올라가 있습니다. 온라인 서비스의 배포 완료 여부는 실제 배포 결과와 접속 주소로 확인해야 합니다.
+온라인 서비스의 배포 완료 여부는 Actions의 검증 결과와 접속 주소로 확인해야 합니다.

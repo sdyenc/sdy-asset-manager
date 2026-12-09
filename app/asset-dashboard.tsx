@@ -198,6 +198,13 @@ const PC_LOCATION_TABS = [
   '서버실',
 ] as const;
 const PC_OTHER_LOCATION_TABS = ['전체', '본사 기타', '위치 확인 필요'] as const;
+const PC_LOCATION_COLORS: Record<(typeof PC_LOCATION_TABS)[number], string> = {
+  동인동: 'border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100 hover:text-teal-950 data-active:border-teal-600 data-active:bg-teal-600 data-active:text-white data-active:hover:bg-teal-700',
+  현장별: 'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 hover:text-blue-950 data-active:border-blue-600 data-active:bg-blue-600 data-active:text-white data-active:hover:bg-blue-700',
+  본사3층: 'border-violet-200 bg-violet-50 text-violet-900 hover:bg-violet-100 hover:text-violet-950 data-active:border-violet-600 data-active:bg-violet-600 data-active:text-white data-active:hover:bg-violet-700',
+  본사4층: 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 data-active:border-amber-700 data-active:bg-amber-700 data-active:text-white data-active:hover:bg-amber-800',
+  서버실: 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-slate-950 data-active:border-slate-700 data-active:bg-slate-700 data-active:text-white data-active:hover:bg-slate-800',
+};
 
 function pcLocationGroup(location: string) {
   const place = location.replace(/\s+/g, '');
@@ -211,7 +218,6 @@ function pcLocationGroup(location: string) {
 }
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'pc', name: 'PC', kind: 'pc', color: 'emerald' },
-  { id: 'container', name: '컨테이너', kind: 'container', color: 'blue' },
   { id: 'vehicle', name: '차량', kind: 'vehicle', color: 'amber' },
 ];
 
@@ -277,7 +283,9 @@ export default function AssetDashboard({
       };
       if (!response.ok) throw new Error(data.error);
       setCategories(
-        data.categories?.length ? data.categories : DEFAULT_CATEGORIES,
+        (data.categories?.length ? data.categories : DEFAULT_CATEGORIES).filter(
+          (item) => item.id !== 'container' && item.kind !== 'container',
+        ),
       );
       setCustomAssets(data.assets ?? []);
       setMovements(data.movements ?? []);
@@ -899,7 +907,7 @@ function PcView({
               <TabsTrigger
                 key={place}
                 value={place}
-                className="min-h-24 flex-col items-start gap-2 rounded-2xl border border-border bg-card px-5 py-4 text-left text-sm font-bold shadow-sm data-active:border-primary data-active:bg-primary data-active:text-primary-foreground"
+                className={`min-h-24 flex-col items-start gap-2 rounded-2xl border px-5 py-4 text-left text-sm font-bold shadow-sm ${PC_LOCATION_COLORS[place]}`}
               >
                 {place}
                 <span className="text-2xl font-black tabular-nums">

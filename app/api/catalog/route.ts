@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers';
+import { isValidVehicleDate } from '@/lib/vehicle-records';
+import vehicleAssets from '@/lib/vehicle-assets.json';
 
 export const runtime = 'edge';
 
@@ -42,6 +44,17 @@ async function ensureSchema() {
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS vehicle_repairs (
+      id TEXT PRIMARY KEY,
+      asset_ref TEXT NOT NULL,
+      repair_date TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(asset_ref, repair_date, description)
+    )`),
+    db.prepare(
+      'CREATE INDEX IF NOT EXISTS idx_vehicle_repairs_asset_ref ON vehicle_repairs(asset_ref)',
+    ),
     db.prepare(
       'CREATE INDEX IF NOT EXISTS idx_assets_category_id ON assets(category_id)',
     ),
@@ -76,21 +89,29 @@ export async function GET() {
   try {
     await ensureSchema();
     const db = env.DB;
-    const [categoryResult, assetResult, movementResult, vehicleOverrideResult] =
-      await db.batch([
-        db.prepare(
-          "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
-        ),
-        db.prepare(
-          'SELECT id, category_id AS categoryId, management_no AS managementNo, name, specification, purchase_date AS purchaseDate, purchase_price AS purchasePrice, current_location AS currentLocation, manager, status, note, created_at AS createdAt, updated_at AS updatedAt FROM assets ORDER BY created_at DESC',
-        ),
-        db.prepare(
-          'SELECT id, asset_ref AS assetRef, location, start_date AS startDate, end_date AS endDate, note, created_at AS createdAt FROM asset_movements ORDER BY COALESCE(start_date, created_at) DESC, id DESC',
-        ),
-        db.prepare(
-          'SELECT source_registration_no AS sourceRegistrationNo, data_json AS dataJson, updated_at AS updatedAt FROM vehicle_overrides ORDER BY updated_at DESC',
-        ),
-      ]);
+    const [
+      categoryResult,
+      assetResult,
+      movementResult,
+      vehicleOverrideResult,
+      repairResult,
+    ] = await db.batch([
+      db.prepare(
+        "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
+      ),
+      db.prepare(
+        'SELECT id, category_id AS categoryId, management_no AS managementNo, name, specification, purchase_date AS purchaseDate, purchase_price AS purchasePrice, current_location AS currentLocation, manager, status, note, created_at AS createdAt, updated_at AS updatedAt FROM assets ORDER BY created_at DESC',
+      ),
+      db.prepare(
+        'SELECT id, asset_ref AS assetRef, location, start_date AS startDate, end_date AS endDate, note, created_at AS createdAt FROM asset_movements ORDER BY COALESCE(start_date, created_at) DESC, id DESC',
+      ),
+      db.prepare(
+        'SELECT source_registration_no AS sourceRegistrationNo, data_json AS dataJson, updated_at AS updatedAt FROM vehicle_overrides ORDER BY updated_at DESC',
+      ),
+      db.prepare(
+        'SELECT id, asset_ref AS assetRef, repair_date AS repairDate, description, created_at AS createdAt FROM vehicle_repairs ORDER BY repair_date DESC, created_at DESC',
+      ),
+    ]);
     const vehicleOverrides = vehicleOverrideResult.results.map((row) => ({
       sourceRegistrationNo: String(row.sourceRegistrationNo),
       data: JSON.parse(String(row.dataJson)),
@@ -101,6 +122,7 @@ export async function GET() {
       assets: assetResult.results,
       movements: movementResult.results,
       vehicleOverrides,
+      vehicleRepairs: repairResult.results,
     });
   } catch (error) {
     return Response.json(
@@ -169,6 +191,36 @@ export async function POST(request: Request) {
     const action = clean(body.action, 30);
     const db = env.DB;
     const now = new Date().toISOString();
+
+    if (action === 'vehicleRepair') {
+      const assetRef = clean(body.assetRef, 80);
+      const repairDate = clean(body.repairDate, 20);
+      const description = clean(body.description, 2000);
+      if (
+        !vehicleAssets.some((vehicle) => vehicle.registrationNo === assetRef) ||
+        !isValidVehicleDate(repairDate) ||
+        !description
+      ) {
+        return Response.json(
+          { error: '차량, 올바른 수리 날짜와 수리 내용을 입력해 주세요.' },
+          { status: 400 },
+        );
+      }
+      const id = crypto.randomUUID();
+      await db
+        .prepare(
+          'INSERT OR IGNORE INTO vehicle_repairs (id, asset_ref, repair_date, description, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .bind(id, assetRef, repairDate, description, now)
+        .run();
+      const savedId = await db
+        .prepare(
+          'SELECT id FROM vehicle_repairs WHERE asset_ref = ? AND repair_date = ? AND description = ?',
+        )
+        .bind(assetRef, repairDate, description)
+        .first('id');
+      return Response.json({ ok: true, id: savedId });
+    }
 
     if (action === 'category') {
       const name = clean(body.name, 40);

@@ -63,3 +63,22 @@ export const vehicleOverrides = sqliteTable('vehicle_overrides', {
   dataJson: text('data_json').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const vehicleRepairs = sqliteTable(
+  'vehicle_repairs',
+  {
+    id: text('id').primaryKey(),
+    assetRef: text('asset_ref').notNull(),
+    repairDate: text('repair_date').notNull(),
+    description: text('description').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_vehicle_repairs_asset_ref').on(table.assetRef),
+    uniqueIndex('idx_vehicle_repairs_unique').on(
+      table.assetRef,
+      table.repairDate,
+      table.description,
+    ),
+  ],
+);

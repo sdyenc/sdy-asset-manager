@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -191,15 +191,13 @@ type DetailAsset = {
 
 const PAGE_SIZE = 12;
 const PC_LOCATION_TABS = [
-  '전체',
   '동인동',
   '현장별',
   '본사3층',
   '본사4층',
   '서버실',
-  '본사 기타',
-  '위치 확인 필요',
 ] as const;
+const PC_OTHER_LOCATION_TABS = ['전체', '본사 기타', '위치 확인 필요'] as const;
 
 function pcLocationGroup(location: string) {
   const place = location.replace(/\s+/g, '');
@@ -363,12 +361,7 @@ export default function AssetDashboard({
         specification: `${pc.cpu} · RAM ${pc.ram} · SSD ${pc.ssd}`,
         currentLocation: latest?.location ?? pc.location,
         manager: pc.user,
-        status:
-          placeKind(latest?.location ?? pc.location) === 'site'
-            ? '현장 배치'
-            : placeKind(latest?.location ?? pc.location) === 'office'
-              ? '본사 보유'
-              : '확인 필요',
+        status: pcLocationGroup(latest?.location ?? pc.location),
         purchaseDate: pc.purchaseDate,
         purchasePrice: null,
         note: pc.note,
@@ -714,32 +707,27 @@ function PcView({
   const [locationTab, setLocationTab] = useState<string>('전체');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [placeFilter, setPlaceFilter] = useState('all');
   const [page, setPage] = useState(1);
-  const currentLocation = (asset: PcAsset) =>
-    movements
-      .filter((item) => item.assetRef === asset.id)
-      .sort((a, b) =>
-        (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt),
-      )
-      .at(-1)?.location ?? asset.location;
+  const currentLocation = useCallback(
+    (asset: PcAsset) =>
+      movements
+        .filter((item) => item.assetRef === asset.id)
+        .sort((a, b) =>
+          (a.startDate ?? a.createdAt).localeCompare(
+            b.startDate ?? b.createdAt,
+          ),
+        )
+        .at(-1)?.location ?? asset.location,
+    [movements],
+  );
   const stats = useMemo(
     () => ({
       notebook: assets.filter((asset) => asset.type === '노트북').length,
       pc: assets.filter(
         (asset) => asset.type === 'PC' || asset.type === '데스크탑',
       ).length,
-      site: assets.filter(
-        (asset) => placeKind(currentLocation(asset)) === 'site',
-      ).length,
-      office: assets.filter(
-        (asset) => placeKind(currentLocation(asset)) === 'office',
-      ).length,
-      unknown: assets.filter(
-        (asset) => placeKind(currentLocation(asset)) === 'unknown',
-      ).length,
     }),
-    [assets, movements],
+    [assets],
   );
   const filtered = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('ko');
@@ -762,11 +750,10 @@ function PcView({
             asset.cpu,
             asset.note,
           ].some((value) => value.toLocaleLowerCase('ko').includes(keyword))) &&
-        (typeFilter === 'all' || typeFilter === kind) &&
-        (placeFilter === 'all' || placeFilter === placeKind(location))
+        (typeFilter === 'all' || typeFilter === kind)
       );
     });
-  }, [assets, movements, search, typeFilter, placeFilter, locationTab]);
+  }, [assets, currentLocation, search, typeFilter, locationTab]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice(
@@ -871,7 +858,6 @@ function PcView({
       value={locationTab}
       onValueChange={(value) => {
         setLocationTab(String(value));
-        setPlaceFilter('all');
         reset();
       }}
       className="mx-auto max-w-[1460px] gap-0 p-4 sm:p-8"
@@ -880,7 +866,7 @@ function PcView({
         <div>
           <p className="text-base font-extrabold text-primary">PC 전용 관리</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            PC와 노트북 {assets.length}개를 관리합니다.
+            총 {assets.length}개 · PC {stats.pc} · 노트북 {stats.notebook}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -900,64 +886,57 @@ function PcView({
           </Button>
         </div>
       </div>
-      <div className="mb-6 overflow-x-auto pb-1">
+      <div className="mb-5">
         <TabsList
           aria-label="PC 현재 위치"
-          className="h-auto min-w-full justify-start gap-1 rounded-xl border bg-white p-1.5 sm:min-w-0"
+          className="grid h-auto w-full grid-cols-2 gap-3 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto sm:grid-cols-3 xl:grid-cols-5"
         >
           {PC_LOCATION_TABS.map((place) => {
             const count = assets.filter(
-              (asset) =>
-                place === '전체' ||
-                pcLocationGroup(currentLocation(asset)) === place,
+              (asset) => pcLocationGroup(currentLocation(asset)) === place,
             ).length;
             return (
               <TabsTrigger
                 key={place}
                 value={place}
-                className="min-h-11 gap-2 px-4 py-2 text-sm font-bold data-active:bg-primary data-active:text-primary-foreground"
+                className="min-h-24 flex-col items-start gap-2 rounded-2xl border border-border bg-card px-5 py-4 text-left text-sm font-bold shadow-sm data-active:border-primary data-active:bg-primary data-active:text-primary-foreground"
               >
                 {place}
-                <span className="rounded-md bg-current/10 px-1.5 py-0.5 text-xs tabular-nums">
+                <span className="text-2xl font-black tabular-nums">
                   {count}
+                  <span className="ml-1 text-xs font-medium opacity-70">
+                    대
+                  </span>
                 </span>
               </TabsTrigger>
             );
           })}
         </TabsList>
+        <TabsList
+          aria-label="PC 전체 및 기타 위치"
+          className="mt-4 h-auto flex-wrap justify-start gap-1 bg-transparent p-0 group-data-horizontal/tabs:h-auto"
+        >
+          {PC_OTHER_LOCATION_TABS.map((place) => (
+            <TabsTrigger
+              key={place}
+              value={place}
+              className="gap-2 rounded-lg px-3 py-2 text-xs data-active:bg-white data-active:shadow-sm"
+            >
+              {place}
+              <span className="tabular-nums text-muted-foreground">
+                {place === '전체'
+                  ? assets.length
+                  : assets.filter(
+                      (asset) =>
+                        pcLocationGroup(currentLocation(asset)) === place,
+                    ).length}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
       </div>
       <TabsContent value={locationTab}>
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Summary
-            icon={Monitor}
-            label="PC 전체"
-            value={String(assets.length)}
-            note={`PC ${stats.pc} · 노트북 ${stats.notebook}`}
-            tone="green"
-          />
-          <Summary
-            icon={Building2}
-            label="현장 배치"
-            value={String(stats.site)}
-            note="본사 외 현장·법인·사무소"
-            tone="blue"
-          />
-          <Summary
-            icon={HardDrive}
-            label="본사 보유"
-            value={String(stats.office)}
-            note="본사·창고·사내 부서"
-            tone="violet"
-          />
-          <Summary
-            icon={CircleAlert}
-            label="위치 확인 필요"
-            value={String(stats.unknown)}
-            note="현재 위치를 추가 입력할 수 있습니다"
-            tone="orange"
-          />
-        </section>
-        <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
+        <section className="overflow-hidden rounded-2xl border bg-card shadow-[0_10px_35px_rgba(31,91,190,.06)]">
           <div className="border-b px-5 py-4 sm:px-6">
             <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
               <div>
@@ -1000,20 +979,6 @@ function PcView({
                   <NativeSelectOption value="laptop">노트북</NativeSelectOption>
                   <NativeSelectOption value="unknown">
                     미분류
-                  </NativeSelectOption>
-                </NativeSelect>
-                <NativeSelect
-                  value={placeFilter}
-                  onChange={(e) => {
-                    setPlaceFilter(e.target.value);
-                    reset();
-                  }}
-                >
-                  <NativeSelectOption value="all">모든 위치</NativeSelectOption>
-                  <NativeSelectOption value="site">현장</NativeSelectOption>
-                  <NativeSelectOption value="office">본사</NativeSelectOption>
-                  <NativeSelectOption value="unknown">
-                    미확인
                   </NativeSelectOption>
                 </NativeSelect>
               </div>
@@ -1088,7 +1053,10 @@ function PcView({
                         {formatDate(asset.inDate ?? asset.outDate)}
                       </td>
                       <td className="px-6 py-3.5">
-                        <Status location={location} />
+                        <Status
+                          location={location}
+                          label={pcLocationGroup(location)}
+                        />
                         <p className="mt-1 text-[11px] text-muted-foreground">
                           {asset.history.length +
                             movements.filter((m) => m.assetRef === asset.id)

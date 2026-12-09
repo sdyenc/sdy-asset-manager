@@ -34,6 +34,8 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Check password login
+        run: node --test scripts/shared-auth.test.mjs
       - name: Deploy and verify protected shared storage
         run: node scripts/deploy-cloudflare.mjs
         env:

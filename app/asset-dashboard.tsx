@@ -1589,7 +1589,6 @@ function VehicleView({
           onPage={setPage}
         />
       </section>
-      <VehicleInsuranceTable vehicles={filtered} />
     </div>
   );
 }

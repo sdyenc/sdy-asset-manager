@@ -16,6 +16,7 @@ import {
   Container,
   Download,
   HardDrive,
+  HardHat,
   Laptop,
   MapPin,
   Menu,
@@ -24,6 +25,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Server,
   Clock3,
   Truck,
   UserRound,
@@ -199,12 +201,35 @@ const PC_LOCATION_TABS = [
   '서버실',
 ] as const;
 const PC_OTHER_LOCATION_TABS = ['전체', '본사 기타', '위치 확인 필요'] as const;
-const PC_LOCATION_COLORS: Record<(typeof PC_LOCATION_TABS)[number], string> = {
-  동인동: 'border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100 hover:text-teal-950 data-active:border-teal-600 data-active:bg-teal-600 data-active:text-white data-active:hover:bg-teal-700',
-  현장별: 'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 hover:text-blue-950 data-active:border-blue-600 data-active:bg-blue-600 data-active:text-white data-active:hover:bg-blue-700',
-  본사3층: 'border-violet-200 bg-violet-50 text-violet-900 hover:bg-violet-100 hover:text-violet-950 data-active:border-violet-600 data-active:bg-violet-600 data-active:text-white data-active:hover:bg-violet-700',
-  본사4층: 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 data-active:border-amber-700 data-active:bg-amber-700 data-active:text-white data-active:hover:bg-amber-800',
-  서버실: 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-slate-950 data-active:border-slate-700 data-active:bg-slate-700 data-active:text-white data-active:hover:bg-slate-800',
+const PC_LOCATION_STYLES: Record<
+  (typeof PC_LOCATION_TABS)[number],
+  { icon: typeof MapPin; card: string; badge: string }
+> = {
+  동인동: {
+    icon: MapPin,
+    card: 'before:bg-teal-500 hover:border-teal-300 data-active:border-teal-500 data-active:bg-teal-50 data-active:ring-teal-500/15',
+    badge: 'bg-teal-100 text-teal-700',
+  },
+  현장별: {
+    icon: HardHat,
+    card: 'before:bg-blue-500 hover:border-blue-300 data-active:border-blue-500 data-active:bg-blue-50 data-active:ring-blue-500/15',
+    badge: 'bg-blue-100 text-blue-700',
+  },
+  본사3층: {
+    icon: Building2,
+    card: 'before:bg-violet-500 hover:border-violet-300 data-active:border-violet-500 data-active:bg-violet-50 data-active:ring-violet-500/15',
+    badge: 'bg-violet-100 text-violet-700',
+  },
+  본사4층: {
+    icon: Building2,
+    card: 'before:bg-amber-500 hover:border-amber-300 data-active:border-amber-500 data-active:bg-amber-50 data-active:ring-amber-500/15',
+    badge: 'bg-amber-100 text-amber-700',
+  },
+  서버실: {
+    icon: Server,
+    card: 'before:bg-slate-500 hover:border-slate-400 data-active:border-slate-500 data-active:bg-slate-50 data-active:ring-slate-500/15',
+    badge: 'bg-slate-100 text-slate-700',
+  },
 };
 
 function pcLocationGroup(location: string) {
@@ -916,6 +941,8 @@ function PcView({
           className="grid h-auto w-full grid-cols-2 gap-3 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto sm:grid-cols-3 xl:grid-cols-5"
         >
           {PC_LOCATION_TABS.map((place) => {
+            const style = PC_LOCATION_STYLES[place];
+            const Icon = style.icon;
             const count = assets.filter(
               (asset) => pcLocationGroup(currentLocation(asset)) === place,
             ).length;
@@ -923,13 +950,21 @@ function PcView({
               <TabsTrigger
                 key={place}
                 value={place}
-                className={`min-h-24 flex-col items-start gap-2 rounded-2xl border px-5 py-4 text-left text-sm font-bold shadow-sm ${PC_LOCATION_COLORS[place]}`}
+                className={`summary-card h-auto min-h-[130px] items-start justify-start gap-3 border-border bg-card px-4 py-5 text-left whitespace-normal text-foreground hover:shadow-md data-active:text-foreground data-active:ring-2 ${style.card}`}
               >
-                {place}
-                <span className="text-2xl font-black tabular-nums">
-                  {count}
-                  <span className="ml-1 text-xs font-medium opacity-70">
-                    대
+                <span
+                  className={`summary-icon ${style.badge}`}
+                  aria-hidden="true"
+                >
+                  <Icon className="size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold text-muted-foreground">
+                    {place}
+                  </span>
+                  <span className="mt-2 block text-[30px] font-black tracking-[-.05em] tabular-nums">
+                    {count}
+                    <span className="ml-1 text-[13px] font-bold">대</span>
                   </span>
                 </span>
               </TabsTrigger>

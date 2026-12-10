@@ -286,6 +286,10 @@ export default function AssetDashboard({
   const [customAssets, setCustomAssets] = useState<CustomAsset[]>([]);
   const [movements, setMovements] = useState<StoredMovement[]>([]);
   const [pcOverrides, setPcOverrides] = useState<PcOverride[]>([]);
+  const [registeredPcs, setRegisteredPcs] = useState<PcAsset[]>([]);
+  const [registeredVehicles, setRegisteredVehicles] = useState<VehicleAsset[]>(
+    [],
+  );
   const [vehicleRepairs, setVehicleRepairs] = useState<VehicleRepair[]>([]);
   const [vehicleOverrides, setVehicleOverrides] = useState<VehicleOverride[]>(
     [],
@@ -295,6 +299,9 @@ export default function AssetDashboard({
   const [mobileMenu, setMobileMenu] = useState(false);
   const [categoryDialog, setCategoryDialog] = useState(false);
   const [assetDialog, setAssetDialog] = useState(false);
+  const [registrationKind, setRegistrationKind] = useState<
+    'pc' | 'vehicle' | null
+  >(null);
   const [message, setMessage] = useState('');
 
   async function loadCatalog() {
@@ -307,6 +314,8 @@ export default function AssetDashboard({
         vehicleOverrides?: VehicleOverride[];
         vehicleRepairs?: VehicleRepair[];
         pcOverrides?: PcOverride[];
+        registeredPcs?: PcAsset[];
+        registeredVehicles?: VehicleAsset[];
         error?: string;
       };
       if (!response.ok) throw new Error(data.error);
@@ -320,6 +329,8 @@ export default function AssetDashboard({
       setVehicleOverrides(data.vehicleOverrides ?? []);
       setVehicleRepairs(data.vehicleRepairs ?? []);
       setPcOverrides(data.pcOverrides ?? []);
+      setRegisteredPcs(data.registeredPcs ?? []);
+      setRegisteredVehicles(data.registeredVehicles ?? []);
     } catch {
       setMessage(
         '저장소 연결을 확인하고 있습니다. PC 데이터는 계속 볼 수 있습니다.',
@@ -341,24 +352,26 @@ export default function AssetDashboard({
   }, []);
 
   const pcs = useMemo(
-    () => applyPcOverrides(initialAssets, pcOverrides),
-    [initialAssets, pcOverrides],
+    () => applyPcOverrides([...registeredPcs, ...initialAssets], pcOverrides),
+    [initialAssets, registeredPcs, pcOverrides],
   );
   const vehicles = useMemo(
     () =>
-      initialVehicles.map((asset) => {
+      [...registeredVehicles, ...initialVehicles].map((asset) => {
+        const sourceId = asset.sourceRegistrationNo ?? asset.registrationNo;
         const override = vehicleOverrides.find(
-          (item) => item.sourceRegistrationNo === asset.registrationNo,
+          (item) => item.sourceRegistrationNo === sourceId,
         );
         return {
           ...asset,
-          inspectionDate: periodStart(asset.inspectionPeriod),
-          purchasePrice: null,
+          inspectionDate:
+            asset.inspectionDate ?? periodStart(asset.inspectionPeriod),
+          purchasePrice: asset.purchasePrice ?? null,
           ...override?.data,
-          sourceRegistrationNo: asset.registrationNo,
+          sourceRegistrationNo: sourceId,
         };
       }),
-    [initialVehicles, vehicleOverrides],
+    [initialVehicles, registeredVehicles, vehicleOverrides],
   );
 
   const category =
@@ -572,12 +585,14 @@ export default function AssetDashboard({
             assets={pcs}
             movements={movements}
             onSelect={setSelectedRef}
+            onAdd={() => setRegistrationKind('pc')}
           />
         ) : activeCategory === 'vehicle' ? (
           <VehicleView
             assets={vehicles}
             movements={movements}
             onSelect={setSelectedRef}
+            onAdd={() => setRegistrationKind('vehicle')}
           />
         ) : (
           <CategoryView
@@ -605,6 +620,18 @@ export default function AssetDashboard({
         category={category}
         onSaved={loadCatalog}
         setMessage={setMessage}
+      />
+      <AssetRegistrationSheet
+        kind={registrationKind}
+        onOpenChange={(open) => !open && setRegistrationKind(null)}
+        setMessage={setMessage}
+        onSaved={async (ref) => {
+          const kind = registrationKind;
+          await loadCatalog();
+          setRegistrationKind(null);
+          if (kind) setActiveCategory(kind);
+          setSelectedRef(ref);
+        }}
       />
       <AssetDetail
         key={detail?.ref ?? 'none'}
@@ -740,10 +767,12 @@ function PcView({
   assets,
   movements,
   onSelect,
+  onAdd,
 }: {
   assets: PcAsset[];
   movements: StoredMovement[];
   onSelect: (ref: string) => void;
+  onAdd: () => void;
 }) {
   const [locationTab, setLocationTab] = useState<string>('전체');
   const [search, setSearch] = useState('');
@@ -919,6 +948,9 @@ function PcView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button onClick={onAdd}>
+            <Plus /> PC 자산 추가
+          </Button>
           <Button
             variant="outline"
             className="w-fit bg-white"
@@ -1151,10 +1183,12 @@ function VehicleView({
   assets,
   movements,
   onSelect,
+  onAdd,
 }: {
   assets: VehicleAsset[];
   movements: StoredMovement[];
   onSelect: (ref: string) => void;
+  onAdd: () => void;
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('current');
@@ -1289,13 +1323,18 @@ function VehicleView({
             관리합니다.
           </p>
         </div>
-        <Button
-          variant="outline"
-          className="w-fit bg-white"
-          onClick={exportCsv}
-        >
-          <Download /> 차량 목록 내보내기
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onAdd}>
+            <Plus /> 차량 자산 추가
+          </Button>
+          <Button
+            variant="outline"
+            className="w-fit bg-white"
+            onClick={exportCsv}
+          >
+            <Download /> 차량 목록 내보내기
+          </Button>
+        </div>
       </div>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Summary
@@ -2406,6 +2445,111 @@ function AssetDetail({
   );
 }
 
+function AssetRegistrationSheet({
+  kind,
+  onOpenChange,
+  onSaved,
+  setMessage,
+}: {
+  kind: 'pc' | 'vehicle' | null;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (ref: string) => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const emptyPc: PcAsset = {
+    id: '',
+    managementNo: '',
+    location: '',
+    user: '',
+    title: '',
+    type: 'PC',
+    cpu: '',
+    gpu: '',
+    ram: '',
+    ssd: '',
+    hdd: '',
+    inDate: null,
+    outDate: null,
+    purchaseDate: null,
+    note: '',
+    failure: '',
+    flags: [],
+    history: [],
+  };
+  const emptyVehicle: VehicleAsset = {
+    registrationNo: '',
+    user: '',
+    completionDate: '',
+    vehicleType: '',
+    inspectionPeriod: '',
+    inspectionDate: null,
+    inspectionExpiry: null,
+    useStartDate: null,
+    useStartText: '',
+    insuranceStart: null,
+    insuranceEnd: null,
+    insurer: '',
+    emergencyCoverage: '',
+    emergencyPhone: '',
+    driverScope: '',
+    transmission: '',
+    vehicleValueManwon: null,
+    insurancePremium: null,
+    note: '',
+    repairHistory: '',
+    modelYear: '',
+    equipment: '',
+    status: '운영 중',
+    statusLabel: '운영 중',
+  };
+  return (
+    <Sheet
+      open={Boolean(kind)}
+      onOpenChange={(open) => !saving && onOpenChange(open)}
+    >
+      <SheetContent className="w-[min(94vw,600px)] overflow-y-auto sm:max-w-[600px]">
+        <SheetHeader className="border-b p-6 pr-14">
+          <SheetTitle>
+            {kind === 'vehicle' ? '차량' : 'PC'} 자산 추가
+          </SheetTitle>
+          <SheetDescription>
+            별표(*) 항목을 입력해 등록하세요. 최초 배치일은 실제 날짜를 아는
+            경우 입력해 주세요.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="px-6 pb-8">
+          {kind === 'pc' && (
+            <PcEditForm
+              key="new-pc"
+              creating
+              pc={emptyPc}
+              currentLocation=""
+              saving={saving}
+              setSaving={setSaving}
+              setMessage={setMessage}
+              onSaved={async (ref) => {
+                if (ref) await onSaved(ref);
+              }}
+            />
+          )}
+          {kind === 'vehicle' && (
+            <VehicleEditForm
+              key="new-vehicle"
+              creating
+              vehicle={emptyVehicle}
+              saving={saving}
+              setSaving={setSaving}
+              setMessage={setMessage}
+              onSaved={onSaved}
+            />
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 function PcEditForm({
   pc,
   currentLocation,
@@ -2413,17 +2557,19 @@ function PcEditForm({
   setSaving,
   onSaved,
   setMessage,
+  creating = false,
 }: {
   pc: PcAsset;
   currentLocation: string;
   saving: boolean;
   setSaving: (value: boolean) => void;
-  onSaved: () => Promise<void>;
+  onSaved: (sourceId?: string) => Promise<void>;
   setMessage: (value: string) => void;
+  creating?: boolean;
 }) {
   const [location, setLocation] = useState(currentLocation);
   const [error, setError] = useState('');
-  const locationChanged = location.trim() !== currentLocation;
+  const locationChanged = !creating && location.trim() !== currentLocation;
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -2431,29 +2577,36 @@ function PcEditForm({
     const form = Object.fromEntries(
       new FormData(event.currentTarget).entries(),
     );
-    const { location: editedLocation, locationDate, ...pcInfo } = form;
+    const {
+      location: editedLocation,
+      locationDate,
+      placementDate,
+      ...pcInfo
+    } = form;
     try {
       const response = await fetch('/api/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'pc',
+          action: creating ? 'pcCreate' : 'pc',
           sourceId: pc.id,
           pc: pcInfo,
           location: editedLocation,
           locationDate,
+          placementDate,
         }),
       });
       const data = (await response.json()) as {
         error?: string;
         managementNo?: string;
+        sourceId?: string;
       };
       if (!response.ok)
         throw new Error(data.error || 'PC 정보를 저장하지 못했습니다.');
       setMessage(
-        `${data.managementNo} PC 정보를 수정했습니다.${locationChanged ? ' 위치 변경은 전체 이동 이력에 함께 저장했습니다.' : ''}`,
+        `${data.managementNo} PC ${creating ? '자산을 등록' : '정보를 수정'}했습니다.${locationChanged ? ' 위치 변경은 전체 이동 이력에 함께 저장했습니다.' : ''}`,
       );
-      await onSaved();
+      await onSaved(data.sourceId);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -2514,6 +2667,9 @@ function PcEditForm({
           type="date"
           defaultValue={pc.purchaseDate ?? ''}
         />
+        {creating && (
+          <Field label="최초 배치일 (선택)" name="placementDate" type="date" />
+        )}
         {locationChanged && (
           <div className="rounded-xl border border-emerald-200 bg-white p-3 sm:col-span-2">
             <Field
@@ -2566,7 +2722,7 @@ function PcEditForm({
           className="w-full sm:col-span-2"
           disabled={saving}
         >
-          {saving ? '저장 중…' : 'PC 정보 저장'}
+          {saving ? '저장 중…' : creating ? 'PC 자산 등록' : 'PC 정보 저장'}
         </Button>
       </fieldset>
     </form>
@@ -2579,16 +2735,20 @@ function VehicleEditForm({
   setSaving,
   onSaved,
   setMessage,
+  creating = false,
 }: {
   vehicle: VehicleAsset;
   saving: boolean;
   setSaving: (value: boolean) => void;
   onSaved: (registrationNo: string) => Promise<void>;
   setMessage: (value: string) => void;
+  creating?: boolean;
 }) {
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const [error, setError] = useState('');
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
+    setError('');
     const form = new FormData(event.currentTarget);
     const edited = Object.fromEntries(form.entries());
     try {
@@ -2596,11 +2756,12 @@ function VehicleEditForm({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'vehicle',
+          action: creating ? 'vehicleCreate' : 'vehicle',
           sourceRegistrationNo:
             vehicle.sourceRegistrationNo ?? vehicle.registrationNo,
           previousRegistrationNo: vehicle.registrationNo,
           vehicle: edited,
+          placementDate: edited.placementDate,
         }),
       });
       const data = (await response.json()) as {
@@ -2608,9 +2769,16 @@ function VehicleEditForm({
         error?: string;
       };
       if (!response.ok || !data.registrationNo) throw new Error(data.error);
-      setMessage(`${data.registrationNo} 차량 정보를 수정했습니다.`);
+      setMessage(
+        `${data.registrationNo} 차량 ${creating ? '자산을 등록' : '정보를 수정'}했습니다.`,
+      );
       await onSaved(data.registrationNo);
     } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : '차량 정보를 저장하지 못했습니다.',
+      );
       setMessage(
         error instanceof Error
           ? error.message
@@ -2625,144 +2793,167 @@ function VehicleEditForm({
       onSubmit={submit}
       className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2"
     >
-      <Field
-        label="차량번호 *"
-        name="registrationNo"
-        defaultValue={vehicle.registrationNo}
-        required
-      />
-      <Field label="사용자·기본 위치" name="user" defaultValue={vehicle.user} />
-      <Field
-        label="차량 종류 *"
-        name="vehicleType"
-        defaultValue={vehicle.vehicleType}
-        required
-      />
-      <Field
-        label="준공일"
-        name="completionDate"
-        defaultValue={vehicle.completionDate}
-      />
-      <Field label="연식" name="modelYear" defaultValue={vehicle.modelYear} />
-      <Field
-        label="변속기"
-        name="transmission"
-        defaultValue={vehicle.transmission}
-      />
-      <Field
-        label="최초 구매일"
-        name="useStartDate"
-        type="date"
-        defaultValue={vehicle.useStartDate ?? ''}
-      />
-      <Field
-        label="최초 차량 구매가격"
-        name="purchasePrice"
-        type="number"
-        min="0"
-        defaultValue={vehicle.purchasePrice ?? ''}
-        placeholder="원 단위"
-      />
-      <Field
-        label="구매·사용 시작 메모"
-        name="useStartText"
-        defaultValue={vehicle.useStartText}
-      />
-      <Field
-        label="검사일"
-        name="inspectionDate"
-        type="date"
-        defaultValue={
-          vehicle.inspectionDate ?? periodStart(vehicle.inspectionPeriod) ?? ''
-        }
-      />
-      <Field
-        label="검사 만료일"
-        name="inspectionExpiry"
-        type="date"
-        defaultValue={vehicle.inspectionExpiry ?? ''}
-      />
-      <Field
-        label="보험 가입 시작일"
-        name="insuranceStart"
-        type="date"
-        defaultValue={vehicle.insuranceStart ?? ''}
-      />
-      <Field
-        label="보험 가입 종료일"
-        name="insuranceEnd"
-        type="date"
-        defaultValue={vehicle.insuranceEnd ?? ''}
-      />
-      <Field label="보험사" name="insurer" defaultValue={vehicle.insurer} />
-      <Field
-        label="보험료"
-        name="insurancePremium"
-        type="number"
-        min="0"
-        defaultValue={vehicle.insurancePremium ?? ''}
-        placeholder="원 단위"
-      />
-      <Field
-        label="긴급출동 가입 상태"
-        name="emergencyCoverage"
-        defaultValue={vehicle.emergencyCoverage}
-      />
-      <Field
-        label="긴급출동 연락처"
-        name="emergencyPhone"
-        defaultValue={vehicle.emergencyPhone}
-      />
-      <Field
-        label="운전자 범위"
-        name="driverScope"
-        defaultValue={vehicle.driverScope}
-      />
-      <Field
-        label="차량가액"
-        name="vehicleValueManwon"
-        type="number"
-        min="0"
-        defaultValue={vehicle.vehicleValueManwon ?? ''}
-        placeholder="만원 단위"
-      />
-      <Field
-        label="장착품·부속품"
-        name="equipment"
-        defaultValue={vehicle.equipment}
-      />
-      <label className="form-label">
-        관리 상태
-        <NativeSelect
-          name="status"
-          defaultValue={vehicle.status}
-          className="mt-2 w-full"
-        >
-          <NativeSelectOption value="운영 중">운영 중</NativeSelectOption>
-          <NativeSelectOption value="처분·이전">처분·이전</NativeSelectOption>
-        </NativeSelect>
-      </label>
-      <Field
-        label="상태 설명"
-        name="statusLabel"
-        defaultValue={vehicle.statusLabel}
-        placeholder="예: 운영 중, 매각, 폐차"
-      />
-      <TextAreaField
-        label="관리 메모"
-        name="note"
-        defaultValue={vehicle.note}
-      />
-      <TextAreaField
-        label="기존 수리 메모 (원장)"
-        name="repairHistory"
-        defaultValue={vehicle.repairHistory}
-      />
-      <div className="sm:col-span-2">
-        <Button type="submit" className="w-full" disabled={saving}>
-          {saving ? '저장 중…' : '차량 정보 저장'}
-        </Button>
-      </div>
+      <fieldset disabled={saving} className="contents">
+        <Field
+          label="차량번호 *"
+          name="registrationNo"
+          defaultValue={vehicle.registrationNo}
+          required
+        />
+        <Field
+          label="사용자·기본 위치"
+          name="user"
+          defaultValue={vehicle.user}
+        />
+        {creating && (
+          <Field label="최초 배치일 (선택)" name="placementDate" type="date" />
+        )}
+        <Field
+          label="차량 종류 *"
+          name="vehicleType"
+          defaultValue={vehicle.vehicleType}
+          required
+        />
+        <Field
+          label="준공일"
+          name="completionDate"
+          defaultValue={vehicle.completionDate}
+        />
+        <Field label="연식" name="modelYear" defaultValue={vehicle.modelYear} />
+        <Field
+          label="변속기"
+          name="transmission"
+          defaultValue={vehicle.transmission}
+        />
+        <Field
+          label="최초 구매일"
+          name="useStartDate"
+          type="date"
+          defaultValue={vehicle.useStartDate ?? ''}
+        />
+        <Field
+          label="최초 차량 구매가격"
+          name="purchasePrice"
+          type="number"
+          min="0"
+          defaultValue={vehicle.purchasePrice ?? ''}
+          placeholder="원 단위"
+        />
+        <Field
+          label="구매·사용 시작 메모"
+          name="useStartText"
+          defaultValue={vehicle.useStartText}
+        />
+        <Field
+          label="검사일"
+          name="inspectionDate"
+          type="date"
+          defaultValue={
+            vehicle.inspectionDate ??
+            periodStart(vehicle.inspectionPeriod) ??
+            ''
+          }
+        />
+        <Field
+          label="검사 만료일"
+          name="inspectionExpiry"
+          type="date"
+          defaultValue={vehicle.inspectionExpiry ?? ''}
+        />
+        <Field
+          label="보험 가입 시작일"
+          name="insuranceStart"
+          type="date"
+          defaultValue={vehicle.insuranceStart ?? ''}
+        />
+        <Field
+          label="보험 가입 종료일"
+          name="insuranceEnd"
+          type="date"
+          defaultValue={vehicle.insuranceEnd ?? ''}
+        />
+        <Field label="보험사" name="insurer" defaultValue={vehicle.insurer} />
+        <Field
+          label="보험료"
+          name="insurancePremium"
+          type="number"
+          min="0"
+          defaultValue={vehicle.insurancePremium ?? ''}
+          placeholder="원 단위"
+        />
+        <Field
+          label="긴급출동 가입 상태"
+          name="emergencyCoverage"
+          defaultValue={vehicle.emergencyCoverage}
+        />
+        <Field
+          label="긴급출동 연락처"
+          name="emergencyPhone"
+          defaultValue={vehicle.emergencyPhone}
+        />
+        <Field
+          label="운전자 범위"
+          name="driverScope"
+          defaultValue={vehicle.driverScope}
+        />
+        <Field
+          label="차량가액"
+          name="vehicleValueManwon"
+          type="number"
+          min="0"
+          defaultValue={vehicle.vehicleValueManwon ?? ''}
+          placeholder="만원 단위"
+        />
+        <Field
+          label="장착품·부속품"
+          name="equipment"
+          defaultValue={vehicle.equipment}
+        />
+        <label className="form-label">
+          관리 상태
+          <NativeSelect
+            name="status"
+            defaultValue={vehicle.status}
+            className="mt-2 w-full"
+          >
+            <NativeSelectOption value="운영 중">운영 중</NativeSelectOption>
+            <NativeSelectOption value="처분·이전">처분·이전</NativeSelectOption>
+          </NativeSelect>
+        </label>
+        <Field
+          label="상태 설명"
+          name="statusLabel"
+          defaultValue={vehicle.statusLabel}
+          placeholder="예: 운영 중, 매각, 폐차"
+        />
+        <TextAreaField
+          label="관리 메모"
+          name="note"
+          defaultValue={vehicle.note}
+        />
+        <TextAreaField
+          label="기존 수리 메모 (원장)"
+          name="repairHistory"
+          defaultValue={vehicle.repairHistory}
+        />
+        <div className="sm:col-span-2">
+          {error && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700"
+            >
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={saving}>
+            {saving
+              ? '저장 중…'
+              : creating
+                ? '차량 자산 등록'
+                : '차량 정보 저장'}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }

@@ -71,6 +71,23 @@ export const pcOverrides = sqliteTable('pc_overrides', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const registeredAssets = sqliteTable(
+  'registered_assets',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    managementNo: text('management_no').notNull(),
+    dataJson: text('data_json').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_registered_assets_number').on(
+      table.kind,
+      table.managementNo,
+    ),
+  ],
+);
+
 export const vehicleRepairs = sqliteTable(
   'vehicle_repairs',
   {

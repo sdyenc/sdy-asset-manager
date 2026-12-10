@@ -52,6 +52,14 @@ async function ensureSchema() {
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS registered_assets (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK(kind IN ('pc', 'vehicle')),
+      management_no TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(kind, management_no)
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS vehicle_repairs (
       id TEXT PRIMARY KEY,
       asset_ref TEXT NOT NULL,
@@ -104,6 +112,7 @@ export async function GET() {
       vehicleOverrideResult,
       repairResult,
       pcOverrideResult,
+      registeredResult,
     ] = await db.batch<Record<string, unknown>>([
       db.prepare(
         "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
@@ -123,6 +132,9 @@ export async function GET() {
       db.prepare(
         'SELECT source_id AS sourceId, data_json AS dataJson, updated_at AS updatedAt FROM pc_overrides ORDER BY updated_at DESC',
       ),
+      db.prepare(
+        'SELECT id, kind, data_json AS dataJson FROM registered_assets ORDER BY created_at DESC, id DESC',
+      ),
     ]);
     const vehicleOverrides = vehicleOverrideResult.results.map((row) => ({
       sourceRegistrationNo: String(row.sourceRegistrationNo),
@@ -140,6 +152,15 @@ export async function GET() {
         data: JSON.parse(String(row.dataJson)),
         updatedAt: String(row.updatedAt),
       })),
+      registeredPcs: registeredResult.results
+        .filter((row) => row.kind === 'pc')
+        .map((row) => JSON.parse(String(row.dataJson))),
+      registeredVehicles: registeredResult.results
+        .filter((row) => row.kind === 'vehicle')
+        .map((row) => ({
+          ...JSON.parse(String(row.dataJson)),
+          sourceRegistrationNo: String(row.id),
+        })),
     });
   } catch (error) {
     return Response.json(
@@ -211,9 +232,224 @@ export async function POST(request: Request) {
     const db = env.DB;
     const now = new Date().toISOString();
 
+    const registered = async (kind: 'pc' | 'vehicle') => {
+      const result = await db
+        .prepare(
+          'SELECT id, management_no AS managementNo, data_json AS dataJson FROM registered_assets WHERE kind = ?',
+        )
+        .bind(kind)
+        .all<{ id: string; managementNo: string; dataJson: string }>();
+      return result.results.map((row) => ({
+        ...row,
+        data: JSON.parse(row.dataJson) as Record<string, unknown>,
+      }));
+    };
+    const pcSources = async () => [
+      ...pcAssets.map((asset) => ({
+        id: asset.id,
+        managementNo: asset.managementNo ?? asset.id,
+        location: asset.location,
+      })),
+      ...(await registered('pc')).map((asset) => ({
+        id: asset.id,
+        managementNo: asset.managementNo,
+        location: clean(asset.data.location, 120),
+      })),
+    ];
+    const vehicleNumbers = async () => {
+      const overrides = await db
+        .prepare(
+          'SELECT source_registration_no AS sourceId, data_json AS dataJson FROM vehicle_overrides',
+        )
+        .all<{ sourceId: string; dataJson: string }>();
+      const numbers = new Map(
+        overrides.results.map((row) => [
+          row.sourceId,
+          clean(
+            (JSON.parse(row.dataJson) as Record<string, unknown>)
+              .registrationNo,
+            20,
+          ),
+        ]),
+      );
+      return [
+        ...vehicleAssets.map((asset) => ({
+          id: asset.registrationNo,
+          number: numbers.get(asset.registrationNo) ?? asset.registrationNo,
+        })),
+        ...(await registered('vehicle')).map((asset) => ({
+          id: asset.id,
+          number: numbers.get(asset.id) ?? asset.managementNo,
+        })),
+      ];
+    };
+
+    if (action === 'pcCreate') {
+      const pc = cleanPcInfo(body.pc);
+      const location = clean(body.location, 120);
+      const placementDate = clean(body.placementDate, 20);
+      if (
+        !pc.managementNo ||
+        !['PC', '데스크탑', '노트북'].includes(pc.type) ||
+        !location
+      ) {
+        return Response.json(
+          { error: '관리번호, 장비 구분과 현재 위치는 필수입니다.' },
+          { status: 400 },
+        );
+      }
+      if (
+        (pc.purchaseDate && !isValidVehicleDate(pc.purchaseDate)) ||
+        (placementDate && !isValidVehicleDate(placementDate))
+      ) {
+        return Response.json(
+          { error: '구매일과 최초 배치일을 올바르게 입력해 주세요.' },
+          { status: 400 },
+        );
+      }
+      const overrides = await db
+        .prepare(
+          'SELECT source_id AS sourceId, management_no AS managementNo FROM pc_overrides',
+        )
+        .all<{ sourceId: string; managementNo: string }>();
+      const numbers = new Map(
+        overrides.results.map((row) => [row.sourceId, row.managementNo]),
+      );
+      if (
+        (await pcSources()).some(
+          (asset) =>
+            (numbers.get(asset.id) ?? asset.managementNo) === pc.managementNo,
+        )
+      ) {
+        return Response.json(
+          { error: '이미 사용 중인 PC 관리번호입니다.' },
+          { status: 409 },
+        );
+      }
+      const id = 'pc-' + crypto.randomUUID();
+      const data = {
+        ...pc,
+        id,
+        location,
+        inDate: placementDate || null,
+        outDate: null,
+        flags: [],
+        history: [
+          {
+            location,
+            user: pc.user,
+            inDate: placementDate || null,
+            outDate: null,
+            note: '자산 신규 등록',
+            kind: '신규 등록',
+            source: '프로그램 등록',
+          },
+        ],
+      };
+      await db.batch([
+        db
+          .prepare(
+            'INSERT INTO registered_assets (id, kind, management_no, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+          )
+          .bind(id, 'pc', pc.managementNo, JSON.stringify(data), now),
+        db
+          .prepare(
+            'INSERT INTO pc_overrides (source_id, management_no, data_json, updated_at) VALUES (?, ?, ?, ?)',
+          )
+          .bind(id, pc.managementNo, JSON.stringify(pc), now),
+      ]);
+      return Response.json(
+        { ok: true, sourceId: id, managementNo: pc.managementNo },
+        { status: 201 },
+      );
+    }
+
+    if (action === 'vehicleCreate') {
+      const vehicle = cleanVehicle(body.vehicle);
+      const placementDate = clean(body.placementDate, 20);
+      if (!vehicle.registrationNo || !vehicle.vehicleType) {
+        return Response.json(
+          { error: '차량번호와 차량 종류는 필수입니다.' },
+          { status: 400 },
+        );
+      }
+      const dates = [
+        vehicle.useStartDate,
+        vehicle.inspectionDate,
+        vehicle.inspectionExpiry,
+        vehicle.insuranceStart,
+        vehicle.insuranceEnd,
+        placementDate,
+      ];
+      if (
+        dates.some((date) => date && !isValidVehicleDate(date)) ||
+        (placementDate && !vehicle.user)
+      ) {
+        return Response.json(
+          {
+            error:
+              '날짜를 올바르게 입력해 주세요. 최초 배치일을 입력할 때는 사용자·기본 위치도 필요합니다.',
+          },
+          { status: 400 },
+        );
+      }
+      if (
+        (await vehicleNumbers()).some(
+          (asset) => asset.number === vehicle.registrationNo,
+        )
+      ) {
+        return Response.json(
+          { error: '이미 등록된 차량번호입니다.' },
+          { status: 409 },
+        );
+      }
+      const id = 'vehicle-' + crypto.randomUUID();
+      const statements = [
+        db
+          .prepare(
+            'INSERT INTO registered_assets (id, kind, management_no, data_json, created_at) VALUES (?, ?, ?, ?, ?)',
+          )
+          .bind(
+            id,
+            'vehicle',
+            vehicle.registrationNo,
+            JSON.stringify({
+              ...vehicle,
+              sourceRegistrationNo: id,
+              inspectionPeriod: '',
+            }),
+            now,
+          ),
+      ];
+      if (placementDate)
+        statements.push(
+          db
+            .prepare(
+              'INSERT INTO asset_movements (asset_ref, location, start_date, note, created_at) VALUES (?, ?, ?, ?, ?)',
+            )
+            .bind(
+              vehicle.registrationNo,
+              vehicle.user,
+              placementDate,
+              '차량 신규 등록 · 최초 배치',
+              now,
+            ),
+        );
+      await db.batch(statements);
+      return Response.json(
+        {
+          ok: true,
+          sourceRegistrationNo: id,
+          registrationNo: vehicle.registrationNo,
+        },
+        { status: 201 },
+      );
+    }
+
     if (action === 'pc') {
       const sourceId = clean(body.sourceId, 80);
-      const original = pcAssets.find((asset) => asset.id === sourceId);
+      const sources = await pcSources();
+      const original = sources.find((asset) => asset.id === sourceId);
       const pc = cleanPcInfo(body.pc);
       const location = clean(body.location, 120);
       const locationDate = clean(body.locationDate, 20);
@@ -243,7 +479,7 @@ export async function POST(request: Request) {
         existing.results.map((row) => [row.sourceId, row.managementNo]),
       );
       if (
-        pcAssets.some(
+        sources.some(
           (asset) =>
             asset.id !== sourceId &&
             (numbers.get(asset.id) ?? asset.managementNo ?? asset.id) ===
@@ -287,6 +523,11 @@ export async function POST(request: Request) {
           .prepare(`INSERT INTO pc_overrides (source_id, management_no, data_json, updated_at)
         VALUES (?, ?, ?, ?) ON CONFLICT(source_id) DO UPDATE SET management_no = excluded.management_no, data_json = excluded.data_json, updated_at = excluded.updated_at`)
           .bind(sourceId, pc.managementNo, JSON.stringify(pc), now),
+        db
+          .prepare(
+            "UPDATE registered_assets SET management_no = ? WHERE id = ? AND kind = 'pc'",
+          )
+          .bind(pc.managementNo, sourceId),
       ];
       if (locationChanged) {
         statements.push(
@@ -316,7 +557,7 @@ export async function POST(request: Request) {
       const repairDate = clean(body.repairDate, 20);
       const description = clean(body.description, 2000);
       if (
-        !vehicleAssets.some((vehicle) => vehicle.registrationNo === assetRef) ||
+        !(await vehicleNumbers()).some((vehicle) => vehicle.id === assetRef) ||
         !isValidVehicleDate(repairDate) ||
         !description
       ) {
@@ -422,7 +663,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'vehicle') {
-      const sourceRegistrationNo = clean(body.sourceRegistrationNo, 20);
+      const sourceRegistrationNo = clean(body.sourceRegistrationNo, 80);
       const previousRegistrationNo =
         clean(body.previousRegistrationNo, 20) || sourceRegistrationNo;
       const vehicle = cleanVehicle(body.vehicle);
@@ -436,12 +677,36 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
+      const sources = await vehicleNumbers();
+      if (!sources.some((asset) => asset.id === sourceRegistrationNo)) {
+        return Response.json(
+          { error: '등록된 차량을 찾을 수 없습니다.' },
+          { status: 400 },
+        );
+      }
+      if (
+        sources.some(
+          (asset) =>
+            asset.id !== sourceRegistrationNo &&
+            asset.number === vehicle.registrationNo,
+        )
+      ) {
+        return Response.json(
+          { error: '이미 등록된 차량번호입니다.' },
+          { status: 409 },
+        );
+      }
       await db.batch([
         db
           .prepare(`INSERT INTO vehicle_overrides (source_registration_no, data_json, updated_at)
           VALUES (?, ?, ?)
           ON CONFLICT(source_registration_no) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
           .bind(sourceRegistrationNo, JSON.stringify(vehicle), now),
+        db
+          .prepare(
+            "UPDATE registered_assets SET management_no = ? WHERE id = ? AND kind = 'vehicle'",
+          )
+          .bind(vehicle.registrationNo, sourceRegistrationNo),
         db
           .prepare(
             'UPDATE asset_movements SET asset_ref = ? WHERE asset_ref = ? OR asset_ref = ?',
@@ -471,7 +736,7 @@ export async function POST(request: Request) {
           ? '이미 사용 중인 이름 또는 관리번호입니다.'
           : message,
       },
-      { status: 500 },
+      { status: message.includes('UNIQUE') ? 409 : 500 },
     );
   }
 }

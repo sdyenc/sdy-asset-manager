@@ -3,6 +3,14 @@
 PC, 차량, 컨테이너 및 이동 이력을 관리하는 React/Vinext 프로그램입니다.
 기본 PC·차량 원장은 소스에 포함되며, 등록·수정 정보와 이동 이력은 공용 Cloudflare D1 데이터베이스에 저장합니다.
 
+## 사이트 접속
+
+[자산관리 사이트 열기](https://sdy-asset-manager.sdyenc1212.workers.dev/)
+
+휴대폰 카메라로 아래 QR코드를 스캔하면 같은 사이트에 접속할 수 있습니다. 비밀번호는 접속 후 입력합니다.
+
+<a href="https://sdy-asset-manager.sdyenc1212.workers.dev/"><img src="public/asset-manager-qr.png" width="240" alt="자산관리 사이트 접속 QR코드"></a>
+
 ## 로컬 실행
 
 Node.js 22 이상에서 `npm ci`, `npm run dev`를 실행합니다.

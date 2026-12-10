@@ -61,6 +61,7 @@ import {
   vehicleTimeline,
   type VehicleRepair,
 } from '@/lib/vehicle-records';
+import { applyPcOverrides, type PcOverride } from '@/lib/pc-records';
 
 type PcHistory = {
   location: string;
@@ -259,6 +260,7 @@ export default function AssetDashboard({
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [customAssets, setCustomAssets] = useState<CustomAsset[]>([]);
   const [movements, setMovements] = useState<StoredMovement[]>([]);
+  const [pcOverrides, setPcOverrides] = useState<PcOverride[]>([]);
   const [vehicleRepairs, setVehicleRepairs] = useState<VehicleRepair[]>([]);
   const [vehicleOverrides, setVehicleOverrides] = useState<VehicleOverride[]>(
     [],
@@ -279,6 +281,7 @@ export default function AssetDashboard({
         movements?: StoredMovement[];
         vehicleOverrides?: VehicleOverride[];
         vehicleRepairs?: VehicleRepair[];
+        pcOverrides?: PcOverride[];
         error?: string;
       };
       if (!response.ok) throw new Error(data.error);
@@ -291,6 +294,7 @@ export default function AssetDashboard({
       setMovements(data.movements ?? []);
       setVehicleOverrides(data.vehicleOverrides ?? []);
       setVehicleRepairs(data.vehicleRepairs ?? []);
+      setPcOverrides(data.pcOverrides ?? []);
     } catch {
       setMessage(
         '저장소 연결을 확인하고 있습니다. PC 데이터는 계속 볼 수 있습니다.',
@@ -311,6 +315,10 @@ export default function AssetDashboard({
     };
   }, []);
 
+  const pcs = useMemo(
+    () => applyPcOverrides(initialAssets, pcOverrides),
+    [initialAssets, pcOverrides],
+  );
   const vehicles = useMemo(
     () =>
       initialVehicles.map((asset) => {
@@ -336,10 +344,15 @@ export default function AssetDashboard({
     if (!selectedRef) return null;
     const extra = movements
       .filter((item) => item.assetRef === selectedRef)
-      .sort((a, b) =>
-        (a.startDate ?? a.createdAt).localeCompare(b.startDate ?? b.createdAt),
+      .sort(
+        (a, b) =>
+          (a.startDate ?? a.createdAt).localeCompare(
+            b.startDate ?? b.createdAt,
+          ) ||
+          a.createdAt.localeCompare(b.createdAt) ||
+          a.id - b.id,
       );
-    const pc = initialAssets.find((item) => item.id === selectedRef);
+    const pc = pcs.find((item) => item.id === selectedRef);
     if (pc) {
       const original = pc.history.map((item) => ({
         location: item.location,
@@ -458,14 +471,7 @@ export default function AssetDashboard({
       warning: '',
       history: [...base, ...added],
     } satisfies DetailAsset;
-  }, [
-    selectedRef,
-    movements,
-    initialAssets,
-    vehicles,
-    customAssets,
-    categories,
-  ]);
+  }, [selectedRef, movements, pcs, vehicles, customAssets, categories]);
 
   function selectCategory(id: string) {
     setActiveCategory(id);
@@ -479,7 +485,7 @@ export default function AssetDashboard({
       <CategorySidebar
         categories={categories}
         active={activeCategory}
-        pcCount={initialAssets.length}
+        pcCount={pcs.length}
         vehicleCount={vehicles.length}
         customAssets={customAssets}
         open={mobileMenu}
@@ -538,7 +544,7 @@ export default function AssetDashboard({
         )}
         {activeCategory === 'pc' ? (
           <PcView
-            assets={initialAssets}
+            assets={pcs}
             movements={movements}
             onSelect={setSelectedRef}
           />
@@ -576,10 +582,12 @@ export default function AssetDashboard({
         setMessage={setMessage}
       />
       <AssetDetail
+        key={detail?.ref ?? 'none'}
         asset={detail}
         open={Boolean(selectedRef)}
         onOpenChange={(open) => !open && setSelectedRef(null)}
         onMovementSaved={loadCatalog}
+        onPcSaved={loadCatalog}
         repairs={vehicleRepairs}
         onVehicleSaved={async (registrationNo) => {
           await loadCatalog();
@@ -716,17 +724,24 @@ function PcView({
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [page, setPage] = useState(1);
-  const currentLocation = useCallback(
+  const currentMovement = useCallback(
     (asset: PcAsset) =>
       movements
         .filter((item) => item.assetRef === asset.id)
-        .sort((a, b) =>
-          (a.startDate ?? a.createdAt).localeCompare(
-            b.startDate ?? b.createdAt,
-          ),
+        .sort(
+          (a, b) =>
+            (a.startDate ?? a.createdAt).localeCompare(
+              b.startDate ?? b.createdAt,
+            ) ||
+            a.createdAt.localeCompare(b.createdAt) ||
+            a.id - b.id,
         )
-        .at(-1)?.location ?? asset.location,
+        .at(-1),
     [movements],
+  );
+  const currentLocation = useCallback(
+    (asset: PcAsset) => currentMovement(asset)?.location ?? asset.location,
+    [currentMovement],
   );
   const stats = useMemo(
     () => ({
@@ -752,6 +767,7 @@ function PcView({
         (!keyword ||
           [
             asset.id,
+            asset.managementNo ?? asset.id,
             location,
             asset.user,
             asset.type,
@@ -1058,7 +1074,11 @@ function PcView({
                         </p>
                       </td>
                       <td className="px-3 py-3.5 text-xs font-semibold">
-                        {formatDate(asset.inDate ?? asset.outDate)}
+                        {formatDate(
+                          currentMovement(asset)?.startDate ??
+                            asset.inDate ??
+                            asset.outDate,
+                        )}
                       </td>
                       <td className="px-6 py-3.5">
                         <Status
@@ -1969,6 +1989,7 @@ function AssetDetail({
   onOpenChange,
   onMovementSaved,
   onVehicleSaved,
+  onPcSaved,
   repairs,
   setMessage,
 }: {
@@ -1977,11 +1998,13 @@ function AssetDetail({
   onOpenChange: (open: boolean) => void;
   onMovementSaved: () => Promise<void>;
   onVehicleSaved: (registrationNo: string) => Promise<void>;
+  onPcSaved: () => Promise<void>;
   repairs: VehicleRepair[];
   setMessage: (value: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState(false);
+  const [editingPc, setEditingPc] = useState(false);
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2054,6 +2077,40 @@ function AssetDetail({
                 </div>
               </div>
             </div>
+            {asset.pc && (
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50/45 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black">PC 정보 수정</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      사용자·위치·사양·관리 메모를 수정할 수 있습니다.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={editingPc ? 'outline' : 'default'}
+                    disabled={saving}
+                    onClick={() => setEditingPc((value) => !value)}
+                  >
+                    {editingPc ? <X /> : <Monitor />}
+                    {editingPc ? '닫기' : '정보 수정'}
+                  </Button>
+                </div>
+                {editingPc && (
+                  <PcEditForm
+                    pc={asset.pc}
+                    currentLocation={asset.currentLocation}
+                    onSaved={async () => {
+                      setEditingPc(false);
+                      await onPcSaved();
+                    }}
+                    setMessage={setMessage}
+                    saving={saving}
+                    setSaving={setSaving}
+                  />
+                )}
+              </section>
+            )}
             {asset.vehicle && (
               <section className="rounded-2xl border border-amber-200 bg-amber-50/45 p-4">
                 <div className="flex items-center justify-between gap-3">
@@ -2312,6 +2369,173 @@ function AssetDetail({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function PcEditForm({
+  pc,
+  currentLocation,
+  saving,
+  setSaving,
+  onSaved,
+  setMessage,
+}: {
+  pc: PcAsset;
+  currentLocation: string;
+  saving: boolean;
+  setSaving: (value: boolean) => void;
+  onSaved: () => Promise<void>;
+  setMessage: (value: string) => void;
+}) {
+  const [location, setLocation] = useState(currentLocation);
+  const [error, setError] = useState('');
+  const locationChanged = location.trim() !== currentLocation;
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    const form = Object.fromEntries(
+      new FormData(event.currentTarget).entries(),
+    );
+    const { location: editedLocation, locationDate, ...pcInfo } = form;
+    try {
+      const response = await fetch('/api/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'pc',
+          sourceId: pc.id,
+          pc: pcInfo,
+          location: editedLocation,
+          locationDate,
+        }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        managementNo?: string;
+      };
+      if (!response.ok)
+        throw new Error(data.error || 'PC 정보를 저장하지 못했습니다.');
+      setMessage(
+        `${data.managementNo} PC 정보를 수정했습니다.${locationChanged ? ' 위치 변경은 전체 이동 이력에 함께 저장했습니다.' : ''}`,
+      );
+      await onSaved();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'PC 정보를 저장하지 못했습니다.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="mt-4 border-t border-emerald-200 pt-4">
+      <fieldset disabled={saving} className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <Field
+          label="관리번호 *"
+          name="managementNo"
+          defaultValue={pc.managementNo ?? pc.id}
+          maxLength={60}
+          required
+        />
+        <label className="form-label" htmlFor="pc-type">
+          장비 구분 *
+          <NativeSelect
+            id="pc-type"
+            name="type"
+            defaultValue={pc.type}
+            required
+            className="mt-2 w-full"
+          >
+            <NativeSelectOption value="PC">PC</NativeSelectOption>
+            <NativeSelectOption value="데스크탑">데스크탑</NativeSelectOption>
+            <NativeSelectOption value="노트북">노트북</NativeSelectOption>
+          </NativeSelect>
+        </label>
+        <Field
+          label="사용자"
+          name="user"
+          defaultValue={pc.user}
+          maxLength={120}
+        />
+        <Field
+          label="직급·직책"
+          name="title"
+          defaultValue={pc.title}
+          maxLength={120}
+        />
+        <Field
+          label="현재 위치 *"
+          name="location"
+          value={location}
+          onChange={(event) => setLocation(event.target.value)}
+          maxLength={120}
+          required
+        />
+        <Field
+          label="구매일"
+          name="purchaseDate"
+          type="date"
+          defaultValue={pc.purchaseDate ?? ''}
+        />
+        {locationChanged && (
+          <div className="rounded-xl border border-emerald-200 bg-white p-3 sm:col-span-2">
+            <Field
+              label="위치 변경일 *"
+              name="locationDate"
+              type="date"
+              required
+            />
+            <p className="mt-2 text-xs text-muted-foreground">
+              입력한 날짜와 새 위치를 전체 이동 이력에 함께 저장합니다.
+            </p>
+          </div>
+        )}
+        <Field label="CPU" name="cpu" defaultValue={pc.cpu} maxLength={240} />
+        <Field
+          label="램 (RAM)"
+          name="ram"
+          defaultValue={pc.ram}
+          maxLength={120}
+        />
+        <Field label="SSD" name="ssd" defaultValue={pc.ssd} maxLength={120} />
+        <Field
+          label="하드디스크 (HDD)"
+          name="hdd"
+          defaultValue={pc.hdd}
+          maxLength={120}
+        />
+        <Field
+          label="그래픽 (GPU)"
+          name="gpu"
+          defaultValue={pc.gpu}
+          maxLength={240}
+        />
+        <TextAreaField label="관리 메모" name="note" defaultValue={pc.note} />
+        <TextAreaField
+          label="고장·주의사항"
+          name="failure"
+          defaultValue={pc.failure}
+        />
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700 sm:col-span-2"
+          >
+            {error}
+          </p>
+        )}
+        <Button
+          type="submit"
+          className="w-full sm:col-span-2"
+          disabled={saving}
+        >
+          {saving ? '저장 중…' : 'PC 정보 저장'}
+        </Button>
+      </fieldset>
+    </form>
   );
 }
 

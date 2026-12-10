@@ -36,6 +36,16 @@ jobs:
         run: npm run build
       - name: Check password login
         run: node --test scripts/shared-auth.test.mjs
+      - name: Check PC edits and movement history
+        run: |
+          node node_modules/wrangler/bin/wrangler.js dev --local --config dist/server/wrangler.json --ip 127.0.0.1 --port 3001 --inspector-port 9230 --persist-to "$RUNNER_TEMP/pc-edit-state" --var ASSET_SHARED_PASSWORD:local-pc-edit-check >"$RUNNER_TEMP/pc-edit-smoke.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/verify-pc-edit.mjs
       - name: Deploy and verify protected shared storage
         run: node scripts/deploy-cloudflare.mjs
         env:

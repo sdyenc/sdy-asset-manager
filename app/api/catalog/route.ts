@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { isValidVehicleDate } from '@/lib/vehicle-records';
 import vehicleAssets from '@/lib/vehicle-assets.json';
+import pcAssets from '@/lib/pc-assets.json';
+import { cleanPcInfo } from '@/lib/pc-records';
 
 export const runtime = 'edge';
 
@@ -41,6 +43,12 @@ async function ensureSchema() {
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS vehicle_overrides (
       source_registration_no TEXT PRIMARY KEY,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS pc_overrides (
+      source_id TEXT PRIMARY KEY,
+      management_no TEXT NOT NULL UNIQUE,
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
@@ -95,7 +103,8 @@ export async function GET() {
       movementResult,
       vehicleOverrideResult,
       repairResult,
-    ] = await db.batch([
+      pcOverrideResult,
+    ] = await db.batch<Record<string, unknown>>([
       db.prepare(
         "SELECT id, name, kind, color, created_at AS createdAt FROM categories ORDER BY CASE id WHEN 'pc' THEN 0 WHEN 'container' THEN 1 WHEN 'vehicle' THEN 2 ELSE 3 END, created_at ASC",
       ),
@@ -111,6 +120,9 @@ export async function GET() {
       db.prepare(
         'SELECT id, asset_ref AS assetRef, repair_date AS repairDate, description, created_at AS createdAt FROM vehicle_repairs ORDER BY repair_date DESC, created_at DESC',
       ),
+      db.prepare(
+        'SELECT source_id AS sourceId, data_json AS dataJson, updated_at AS updatedAt FROM pc_overrides ORDER BY updated_at DESC',
+      ),
     ]);
     const vehicleOverrides = vehicleOverrideResult.results.map((row) => ({
       sourceRegistrationNo: String(row.sourceRegistrationNo),
@@ -123,6 +135,11 @@ export async function GET() {
       movements: movementResult.results,
       vehicleOverrides,
       vehicleRepairs: repairResult.results,
+      pcOverrides: pcOverrideResult.results.map((row) => ({
+        sourceId: String(row.sourceId),
+        data: JSON.parse(String(row.dataJson)),
+        updatedAt: String(row.updatedAt),
+      })),
     });
   } catch (error) {
     return Response.json(
@@ -138,7 +155,9 @@ export async function GET() {
 }
 
 function clean(value: unknown, max = 160) {
-  return String(value ?? '')
+  return (
+    typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  )
     .trim()
     .slice(0, max);
 }
@@ -191,6 +210,106 @@ export async function POST(request: Request) {
     const action = clean(body.action, 30);
     const db = env.DB;
     const now = new Date().toISOString();
+
+    if (action === 'pc') {
+      const sourceId = clean(body.sourceId, 80);
+      const original = pcAssets.find((asset) => asset.id === sourceId);
+      const pc = cleanPcInfo(body.pc);
+      const location = clean(body.location, 120);
+      const locationDate = clean(body.locationDate, 20);
+      if (
+        !original ||
+        !pc.managementNo ||
+        !['PC', '데스크탑', '노트북'].includes(pc.type) ||
+        !location
+      ) {
+        return Response.json(
+          { error: 'PC, 관리번호, 장비 구분과 현재 위치를 확인해 주세요.' },
+          { status: 400 },
+        );
+      }
+      if (pc.purchaseDate && !isValidVehicleDate(pc.purchaseDate)) {
+        return Response.json(
+          { error: '올바른 구매일을 입력해 주세요.' },
+          { status: 400 },
+        );
+      }
+      const existing = await db
+        .prepare(
+          'SELECT source_id AS sourceId, management_no AS managementNo FROM pc_overrides',
+        )
+        .all<{ sourceId: string; managementNo: string }>();
+      const numbers = new Map(
+        existing.results.map((row) => [row.sourceId, row.managementNo]),
+      );
+      if (
+        pcAssets.some(
+          (asset) =>
+            asset.id !== sourceId &&
+            (numbers.get(asset.id) ?? asset.managementNo ?? asset.id) ===
+              pc.managementNo,
+        )
+      ) {
+        return Response.json(
+          { error: '이미 사용 중인 PC 관리번호입니다.' },
+          { status: 409 },
+        );
+      }
+      const latest = await db
+        .prepare(
+          'SELECT location, start_date AS startDate FROM asset_movements WHERE asset_ref = ? ORDER BY COALESCE(start_date, created_at) DESC, created_at DESC, id DESC LIMIT 1',
+        )
+        .bind(sourceId)
+        .first<{ location: string; startDate: string | null }>();
+      const locationChanged =
+        location !== (latest?.location ?? original.location);
+      if (locationChanged && !isValidVehicleDate(locationDate)) {
+        return Response.json(
+          { error: '위치를 변경할 때는 실제 이동일을 입력해 주세요.' },
+          { status: 400 },
+        );
+      }
+      if (
+        locationChanged &&
+        latest?.startDate &&
+        locationDate < latest.startDate
+      ) {
+        return Response.json(
+          {
+            error:
+              '현재 위치 변경일은 마지막 이동일 이후로 입력해 주세요. 과거 기록은 이동 등록에서 추가할 수 있습니다.',
+          },
+          { status: 400 },
+        );
+      }
+      const statements = [
+        db
+          .prepare(`INSERT INTO pc_overrides (source_id, management_no, data_json, updated_at)
+        VALUES (?, ?, ?, ?) ON CONFLICT(source_id) DO UPDATE SET management_no = excluded.management_no, data_json = excluded.data_json, updated_at = excluded.updated_at`)
+          .bind(sourceId, pc.managementNo, JSON.stringify(pc), now),
+      ];
+      if (locationChanged) {
+        statements.push(
+          db
+            .prepare(
+              'INSERT INTO asset_movements (asset_ref, location, start_date, note, created_at) VALUES (?, ?, ?, ?, ?)',
+            )
+            .bind(
+              sourceId,
+              location,
+              locationDate,
+              `PC 정보 수정으로 위치 변경${pc.user ? ' · 사용자: ' + pc.user : ''}`,
+              now,
+            ),
+        );
+      }
+      await db.batch(statements);
+      return Response.json({
+        ok: true,
+        sourceId,
+        managementNo: pc.managementNo,
+      });
+    }
 
     if (action === 'vehicleRepair') {
       const assetRef = clean(body.assetRef, 80);

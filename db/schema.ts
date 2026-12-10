@@ -64,6 +64,13 @@ export const vehicleOverrides = sqliteTable('vehicle_overrides', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const pcOverrides = sqliteTable('pc_overrides', {
+  sourceId: text('source_id').primaryKey(),
+  managementNo: text('management_no').notNull().unique(),
+  dataJson: text('data_json').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const vehicleRepairs = sqliteTable(
   'vehicle_repairs',
   {

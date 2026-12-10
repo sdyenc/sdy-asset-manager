@@ -105,7 +105,8 @@ for (let attempt = 0; attempt < 6; attempt++) {
     if (
       !Array.isArray(catalog.categories) ||
       !Array.isArray(catalog.movements) ||
-      !Array.isArray(catalog.vehicleRepairs)
+      !Array.isArray(catalog.vehicleRepairs) ||
+      !Array.isArray(catalog.pcOverrides)
     )
       throw new Error('Shared catalog response is incomplete.');
     const page = await fetch(origin, { headers });
